@@ -23,7 +23,7 @@
     "Романтика",
     "Еротика"
   ],
-  "latestUpdate": "2026-11-24T19:56:47.875070Z",
+  "latestUpdate": "2026-11-30T19:42:36.771809Z",
   "chapters": [
     {
       "id": 929,
@@ -122,6 +122,43 @@
         "https://files.catbox.moe/u0trv8.webp",
         "https://files.catbox.moe/nce49p.webp",
         "https://files.catbox.moe/960gnh.webp"
+      ],
+      "teams": []
+    },
+    {
+      "id": 952,
+      "title": "",
+      "volume": 1,
+      "chapter": 3.0,
+      "date": "2026-11-30",
+      "pages": [
+        "https://files.catbox.moe/mdja7b.webp",
+        "https://files.catbox.moe/o3ol7l.webp",
+        "https://files.catbox.moe/ku53qr.webp",
+        "https://files.catbox.moe/ogtkea.webp",
+        "https://files.catbox.moe/yl0dvf.webp",
+        "https://files.catbox.moe/fpc1tk.webp",
+        "https://files.catbox.moe/y2hf3k.webp",
+        "https://files.catbox.moe/iaesq5.webp",
+        "https://files.catbox.moe/3mz4wh.webp",
+        "https://files.catbox.moe/fbmrgf.webp",
+        "https://files.catbox.moe/i2z8xl.webp",
+        "https://files.catbox.moe/qntkqo.webp",
+        "https://files.catbox.moe/4zszlz.webp",
+        "https://files.catbox.moe/l1bo76.webp",
+        "https://files.catbox.moe/6ul18z.webp",
+        "https://files.catbox.moe/c3bgx7.webp",
+        "https://files.catbox.moe/03ierh.webp",
+        "https://files.catbox.moe/06a1kj.webp",
+        "https://files.catbox.moe/9e7yk3.webp",
+        "https://files.catbox.moe/mtg7w3.webp",
+        "https://files.catbox.moe/6g0sv9.webp",
+        "https://files.catbox.moe/t7b40w.webp",
+        "https://files.catbox.moe/n5p9wt.webp",
+        "https://files.catbox.moe/orw7ce.webp",
+        "https://files.catbox.moe/1a2408.webp",
+        "https://files.catbox.moe/41fur7.webp",
+        "https://files.catbox.moe/ph2toj.webp"
       ],
       "teams": []
     }
