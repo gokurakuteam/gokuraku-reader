@@ -13,7 +13,7 @@
     "Шьонен-ай",
     "Школа"
   ],
-  "latestUpdate": "2026-11-25T19:31:18.782305Z",
+  "latestUpdate": "2026-12-02T12:47:15.447965Z",
   "chapters": [
     {
       "id": 859,
@@ -2685,12 +2685,44 @@
         "https://files.catbox.moe/ypij0x.webp"
       ],
       "teams": []
+    },
+    {
+      "id": 955,
+      "title": "",
+      "volume": 3,
+      "chapter": 84.0,
+      "date": "2026-12-02",
+      "pages": [
+        "https://files.catbox.moe/orw2gv.webp",
+        "https://files.catbox.moe/u2j61y.webp",
+        "https://files.catbox.moe/a1o3n4.webp",
+        "https://files.catbox.moe/vfu6xq.webp",
+        "https://files.catbox.moe/pwrzqd.webp",
+        "https://files.catbox.moe/7957ix.webp",
+        "https://files.catbox.moe/xpl8es.webp",
+        "https://files.catbox.moe/f96cbm.webp",
+        "https://files.catbox.moe/ztdc0i.webp",
+        "https://files.catbox.moe/x62ru0.webp",
+        "https://files.catbox.moe/d7cpez.webp",
+        "https://files.catbox.moe/r8ampe.webp",
+        "https://files.catbox.moe/a4u65o.webp",
+        "https://files.catbox.moe/s1ynr2.webp",
+        "https://files.catbox.moe/ahm2rf.webp",
+        "https://files.catbox.moe/0a0zfx.webp",
+        "https://files.catbox.moe/rl63gx.webp",
+        "https://files.catbox.moe/dxqn9o.webp",
+        "https://files.catbox.moe/lvkte9.webp",
+        "https://files.catbox.moe/xho1xu.webp",
+        "https://files.catbox.moe/s8rj3n.webp"
+      ],
+      "teams": []
     }
   ],
   "slug": "forma-sympatii",
   "volumeCovers": {
     "2": "https://files.catbox.moe/u3qcxk.jpg",
-    "3": "https://files.catbox.moe/u3qcxk.jpg"
+    "3": "https://files.catbox.moe/8j87xv.webp"
   },
-  "extraCovers": []
+  "extraCovers": [],
+  "teams": []
 }
