@@ -14566,7 +14566,7 @@
       "Фентезі",
       "Магія"
     ],
-    "latestUpdate": "2026-11-21T18:33:10.652787Z",
+    "latestUpdate": "2026-12-02T12:55:03.788065Z",
     "chapters": [
       {
         "id": 153,
@@ -16454,6 +16454,34 @@
           "https://files.catbox.moe/pc46io.webp",
           "https://files.catbox.moe/tijr3z.webp",
           "https://files.catbox.moe/xqxf86.webp"
+        ],
+        "teams": []
+      },
+      {
+        "id": 956,
+        "title": "Остання мрія",
+        "volume": 8,
+        "chapter": 70.0,
+        "date": "2026-12-02",
+        "pages": [
+          "https://files.catbox.moe/4h8i4s.webp",
+          "https://files.catbox.moe/hpgt2d.webp",
+          "https://files.catbox.moe/0uupii.webp",
+          "https://files.catbox.moe/rn97hj.webp",
+          "https://files.catbox.moe/pbv36g.webp",
+          "https://files.catbox.moe/jlku1z.webp",
+          "https://files.catbox.moe/opcr0w.webp",
+          "https://files.catbox.moe/ak42uj.webp",
+          "https://files.catbox.moe/e8k618.webp",
+          "https://files.catbox.moe/stlcx5.webp",
+          "https://files.catbox.moe/7eyx23.webp",
+          "https://files.catbox.moe/8awc2x.webp",
+          "https://files.catbox.moe/e89ft0.webp",
+          "https://files.catbox.moe/qi8puk.webp",
+          "https://files.catbox.moe/u5veya.webp",
+          "https://files.catbox.moe/dntev4.webp",
+          "https://files.catbox.moe/0us73j.webp",
+          "https://files.catbox.moe/nc28hc.webp"
         ],
         "teams": []
       }
