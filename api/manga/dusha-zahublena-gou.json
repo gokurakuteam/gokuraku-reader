@@ -17,7 +17,7 @@
     "Привиди",
     "Надприродне"
   ],
-  "latestUpdate": "2026-12-09T19:37:40.830397Z",
+  "latestUpdate": "2026-12-16T19:27:16.877741Z",
   "chapters": [
     {
       "id": 207,
@@ -519,6 +519,39 @@
         "https://files.catbox.moe/6dnykv.webp",
         "https://files.catbox.moe/gidili.webp",
         "https://files.catbox.moe/vd2ctz.webp"
+      ],
+      "teams": []
+    },
+    {
+      "id": 972,
+      "title": "",
+      "volume": 1,
+      "chapter": 16.0,
+      "date": "2026-12-16",
+      "pages": [
+        "https://files.catbox.moe/v58lpn.webp",
+        "https://files.catbox.moe/e5ciy4.webp",
+        "https://files.catbox.moe/s0em0s.webp",
+        "https://files.catbox.moe/ibmb1a.webp",
+        "https://files.catbox.moe/h0mt2n.webp",
+        "https://files.catbox.moe/rwthuw.webp",
+        "https://files.catbox.moe/0bygtj.webp",
+        "https://files.catbox.moe/shin7m.webp",
+        "https://files.catbox.moe/xzq174.webp",
+        "https://files.catbox.moe/6f4y8c.webp",
+        "https://files.catbox.moe/amcgvx.webp",
+        "https://files.catbox.moe/xq01to.webp",
+        "https://files.catbox.moe/5ji091.webp",
+        "https://files.catbox.moe/l85kg1.webp",
+        "https://files.catbox.moe/f0xr6i.webp",
+        "https://files.catbox.moe/2xgp5d.webp",
+        "https://files.catbox.moe/z1hidu.webp",
+        "https://files.catbox.moe/as8yaj.webp",
+        "https://files.catbox.moe/8ms8wm.webp",
+        "https://files.catbox.moe/qiw9gk.webp",
+        "https://files.catbox.moe/szk29a.webp",
+        "https://files.catbox.moe/70jdiq.webp",
+        "https://files.catbox.moe/d6s95g.webp"
       ],
       "teams": []
     }
