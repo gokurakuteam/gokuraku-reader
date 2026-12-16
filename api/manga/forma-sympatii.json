@@ -13,7 +13,7 @@
     "Шьонен-ай",
     "Школа"
   ],
-  "latestUpdate": "2026-12-10T13:01:36.556023Z",
+  "latestUpdate": "2026-12-16T19:25:42.358306Z",
   "chapters": [
     {
       "id": 859,
@@ -2743,6 +2743,34 @@
         "https://files.catbox.moe/24hddj.webp",
         "https://files.catbox.moe/do8c5b.webp",
         "https://files.catbox.moe/17lk05.webp"
+      ],
+      "teams": []
+    },
+    {
+      "id": 971,
+      "title": "",
+      "volume": 3,
+      "chapter": 86.0,
+      "date": "2026-12-16",
+      "pages": [
+        "https://files.catbox.moe/9skyxo.webp",
+        "https://files.catbox.moe/v0jef5.webp",
+        "https://files.catbox.moe/mo4k7v.webp",
+        "https://files.catbox.moe/s1nx8i.webp",
+        "https://files.catbox.moe/vp1dx2.webp",
+        "https://files.catbox.moe/1f7wi9.webp",
+        "https://files.catbox.moe/letpws.webp",
+        "https://files.catbox.moe/hvt14o.webp",
+        "https://files.catbox.moe/r6tvn5.webp",
+        "https://files.catbox.moe/qzumis.webp",
+        "https://files.catbox.moe/89l5ze.webp",
+        "https://files.catbox.moe/f9pl56.webp",
+        "https://files.catbox.moe/zjaoo3.webp",
+        "https://files.catbox.moe/npw73f.webp",
+        "https://files.catbox.moe/mbnrz2.webp",
+        "https://files.catbox.moe/yh9o55.webp",
+        "https://files.catbox.moe/ozw77q.webp",
+        "https://files.catbox.moe/o4ncjq.webp"
       ],
       "teams": []
     }
