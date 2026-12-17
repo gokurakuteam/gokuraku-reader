@@ -14,7 +14,7 @@
     "Яой",
     "Буденність"
   ],
-  "latestUpdate": "2026-11-26T19:34:00.315898Z",
+  "latestUpdate": "2026-12-17T19:17:55.894530Z",
   "chapters": [
     {
       "id": 628,
@@ -1324,6 +1324,49 @@
         "https://files.catbox.moe/hk8gvx.webp",
         "https://files.catbox.moe/zklrt5.webp",
         "https://files.catbox.moe/f49tiz.webp"
+      ],
+      "teams": []
+    },
+    {
+      "id": 974,
+      "title": "",
+      "volume": 2,
+      "chapter": 62.0,
+      "date": "2026-12-17",
+      "pages": [
+        "https://files.catbox.moe/69p79z.webp",
+        "https://files.catbox.moe/dynbvb.webp",
+        "https://files.catbox.moe/8bzsw3.webp",
+        "https://files.catbox.moe/ve2c02.webp",
+        "https://files.catbox.moe/rdp3e1.webp",
+        "https://files.catbox.moe/jft40v.webp",
+        "https://files.catbox.moe/oy1fys.webp",
+        "https://files.catbox.moe/p7t1uy.webp",
+        "https://files.catbox.moe/l9m5xz.webp",
+        "https://files.catbox.moe/k47an3.webp",
+        "https://files.catbox.moe/btec40.webp",
+        "https://files.catbox.moe/o8vvni.webp",
+        "https://files.catbox.moe/kidi90.webp",
+        "https://files.catbox.moe/qhx7uv.webp",
+        "https://files.catbox.moe/wijt57.webp",
+        "https://files.catbox.moe/hhldua.webp",
+        "https://files.catbox.moe/rpxtqq.webp",
+        "https://files.catbox.moe/9xflrq.webp",
+        "https://files.catbox.moe/7o8vg0.webp",
+        "https://files.catbox.moe/0ezrn0.webp",
+        "https://files.catbox.moe/xcg88u.webp",
+        "https://files.catbox.moe/0fy7gm.webp",
+        "https://files.catbox.moe/nat8ss.webp",
+        "https://files.catbox.moe/9wegxv.webp",
+        "https://files.catbox.moe/mvoehz.webp",
+        "https://files.catbox.moe/veaav6.webp",
+        "https://files.catbox.moe/7aq4qu.webp",
+        "https://files.catbox.moe/ye4jdi.webp",
+        "https://files.catbox.moe/s57u7d.webp",
+        "https://files.catbox.moe/agnz9m.webp",
+        "https://files.catbox.moe/rzimh4.webp",
+        "https://files.catbox.moe/s7d3qa.webp",
+        "https://files.catbox.moe/siargy.webp"
       ],
       "teams": []
     }
