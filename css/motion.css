@@ -17,12 +17,33 @@
 }
 
 :root[data-motion="light"] {
-    --slide-duration: 320ms;
+    --wave-width: clamp(144px, 36vw, 192px);
+    --slide-gap: 32px;
+    --seam-distance: calc(100vw + var(--slide-gap));
     --flower-animation: none;
 }
 
-/* Keep the slide, skip the extra full-screen masked snapshot. */
-:root[data-motion="light"] body::after { view-transition-name: none; }
+:root[data-motion="light"]:is([data-slide="right"], :not([data-slide]):has(app-header)) {
+    --seam-distance: calc(-100vw - var(--slide-gap));
+}
+
+/* Capture only the decorative strip. The group moves in viewport coordinates,
+   while -50% centers the artwork on the gap between the two pages. */
+:root[data-motion="light"] body::after {
+    right: auto;
+    width: var(--wave-width);
+}
+:root[data-motion="light"]::view-transition-group(page-seam) {
+    animation: move-light-seam var(--slide-timing);
+}
+:root[data-motion="light"]::view-transition-image-pair(page-seam) {
+    mask-image: url('../images/page-seam-light.svg');
+    animation: seam-pop var(--slide-duration) ease-out both;
+}
+@keyframes move-light-seam {
+    from { transform: translateX(calc(50vw - 50% + var(--seam-distance) / 2)); }
+    to { transform: translateX(calc(50vw - 50% - var(--seam-distance) / 2)); }
+}
 :root[data-motion="light"]::view-transition-new(root) {
     animation: slide-in var(--slide-timing);
 }
@@ -34,4 +55,3 @@
 :root[data-motion="light"] .page-wrapper.loading::before,
 :root[data-motion="light"] .profile-shapes span { animation: none; }
 :root[data-motion="off"] .hero-playback { display: none; }
-:root[data-motion="light"] { --slide-gap: 0px; }
