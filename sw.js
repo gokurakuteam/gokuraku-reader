@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gokuraku-cache-v30';
+const CACHE_NAME = 'gokuraku-cache-v31';
 const SCOPE = new URL(self.registration.scope);
 const ESSENTIAL_ASSETS = [
   './', 'index.html', 'js/motion.js', 'css/motion.css', '404.html', 'offline.html', 'css/offline.css', 'js/library.js', 'icons/icon-192.png', 'reader.html', 'main.js', 'catalog.js',

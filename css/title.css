@@ -188,6 +188,12 @@
 }
 
 @media (min-width: 769px) {
+    .chapter-date {
+        flex: 0 0 5.75em;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
     .chapter-link::after {
         content: "";
         position: absolute;
