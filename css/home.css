@@ -23,7 +23,8 @@
     border: none;
     background: transparent;
     color: var(--text-light);
-    font-size: 0.95rem;
+    font-size: 1rem;
+    min-width: 0;
     width: 100%;
     outline: none;
     font-family: inherit;
@@ -1056,6 +1057,11 @@ html[data-theme="light"] .updates .update-time {
 }
 
 @media (max-width: 480px) {
+    .hero-content { padding: clamp(12px, 4vw, 20px); }
+    .hero-actions { flex-wrap: wrap; gap: 8px; }
+    .hero-actions .btn { flex: 1 1 auto; }
+    .mobile-hero-switcher { margin-bottom: 0.5rem; scrollbar-width: none; }
+    .section-title { overflow-wrap: anywhere; }
     .updates .update-list li a, .update-card {
         padding: 0.9rem 1rem;
         gap: 0.75rem;

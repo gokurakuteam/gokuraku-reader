@@ -470,6 +470,7 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
 
         // Ініціалізація клікера
         initSnowSettings();
+        window.gokuMotion.syncControls();
         await initClicker();
         
         // Рендеринг історії читання
@@ -596,7 +597,7 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
                     const step = x < rect.width * .3 ? -1 : x > rect.width * .7 ? 1 : 0;
                     if (step) readerContent.scrollBy({
                         left: step * readerContent.clientWidth,
-                        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+                        behavior: window.gokuMotion.matches ? 'instant' : 'smooth'
                     });
                 });
             }

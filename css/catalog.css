@@ -1120,8 +1120,8 @@ manga-card.manga-card-animate {
         padding: 0 8px;
     }
     .manga-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.75rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(8px, 3vw, 12px);
     }
     .catalog-sub-toolbar {
         flex-direction: column;

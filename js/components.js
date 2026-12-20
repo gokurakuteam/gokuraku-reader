@@ -51,7 +51,7 @@ export class AppHeader extends HTMLElement {
                     font-size: 1.8rem;
                     font-weight: 800;
                     line-height: 1;
-                    transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1), filter 0.25s ease;
+                    transition: var(--component-transition, transform 0.25s cubic-bezier(0.2, 0, 0, 1), filter 0.25s ease);
                 }
                 .logo:hover {
                     filter: drop-shadow(0 2px 10px var(--glow-color));
@@ -80,11 +80,11 @@ export class AppHeader extends HTMLElement {
                     pointer-events: none;
                     fill: currentColor;
                     opacity: 0.22;
-                    transition: opacity 0.3s ease, filter 0.3s ease;
+                    transition: var(--component-transition, opacity 0.3s ease, filter 0.3s ease);
                 }
                 .flower-spin {
                     transform-origin: 0 0;
-                    animation: flower-idle 14s linear infinite;
+                    animation: var(--component-animation, var(--flower-animation, flower-idle 14s linear infinite));
                 }
                 .logo-g {
                     position: relative;
@@ -128,7 +128,7 @@ export class AppHeader extends HTMLElement {
                     display: flex;
                     align-items: center;
                     font-weight: 600;
-                    transition: background-color 0.3s ease, color 0.3s ease;
+                    transition: var(--component-transition, background-color 0.3s ease, color 0.3s ease);
                 }
                 nav a.active, nav a:hover {
                     background-color: var(--hover-state);
@@ -158,7 +158,7 @@ export class AppHeader extends HTMLElement {
                         z-index: 10000;
                         background: none;
                         pointer-events: auto;
-                        transition: transform 0.3s ease;
+                        transition: var(--component-transition, transform 0.3s ease);
                     }
                      :host(.hidden) {
                         transform: translateY(100%);
@@ -166,7 +166,7 @@ export class AppHeader extends HTMLElement {
                     .header {
                         justify-content: center;
                         border-radius: 32px 32px 0 0;
-                        padding: 0.5rem 1rem;
+                        padding: 8px clamp(6px, 3vw, 16px) calc(8px + env(safe-area-inset-bottom));
                         box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
                     }
                     .logo {
@@ -179,7 +179,9 @@ export class AppHeader extends HTMLElement {
                     nav a {
                         flex-direction: column;
                         margin-inline-start: 0;
-                        padding: 0.5rem;
+                        flex: 1;
+                        min-width: 0;
+                        padding: 8px 2px;
                         color: var(--secondary-text);
                         border-radius: 16px;
                     }
@@ -215,7 +217,7 @@ export class AppHeader extends HTMLElement {
                     border-radius: 100px;
                     padding: 0.42rem 0.9rem;
                     gap: 0.6rem;
-                    transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+                    transition: var(--component-transition, border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease);
                 }
                 .header-search:focus-within {
                     border-color: var(--accent-color);
@@ -272,7 +274,7 @@ export class AppHeader extends HTMLElement {
                 }
                 .search-suggestions-popover.active {
                     display: block;
-                    animation: sugFade 0.2s cubic-bezier(0.05, 0.7, 0.1, 1);
+                    animation: var(--component-animation, sugFade 0.2s cubic-bezier(0.05, 0.7, 0.1, 1));
                 }
                 @keyframes sugFade {
                     from { opacity: 0; transform: translateY(-6px); }
@@ -294,7 +296,7 @@ export class AppHeader extends HTMLElement {
                     border-radius: 8px;
                     text-decoration: none;
                     color: var(--text-light);
-                    transition: background-color 0.2s;
+                    transition: var(--component-transition, background-color 0.2s);
                 }
                 .sug-item:hover {
                     background: var(--hover-state);
@@ -487,7 +489,7 @@ const MANGA_CARD_CSS = `
         flex-direction: column;
         height: 100%;
         box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-        transition: transform 0.4s var(--md-sys-motion-easing-emphasized), box-shadow 0.4s var(--md-sys-motion-easing-emphasized);
+        transition: var(--component-transition, transform 0.4s var(--md-sys-motion-easing-emphasized), box-shadow 0.4s var(--md-sys-motion-easing-emphasized));
     }
     .card:hover {
         transform: translateY(-8px) scale(1.02);
@@ -506,7 +508,7 @@ const MANGA_CARD_CSS = `
         width: 100%;
         height: 100%;
         object-fit: cover;
-        transition: transform 0.5s var(--md-sys-motion-easing-emphasized);
+        transition: var(--component-transition, transform 0.5s var(--md-sys-motion-easing-emphasized));
         border-top-left-radius: 24px;
         border-top-right-radius: 24px;
     }
@@ -522,7 +524,7 @@ const MANGA_CARD_CSS = `
         background: linear-gradient(to top, var(--overlay-color-start) 25%, var(--overlay-color-end) 70%);
         border-top-left-radius: 24px;
         border-top-right-radius: 24px;
-        transition: background 0.3s ease;
+        transition: var(--component-transition, background 0.3s ease);
     }
     .card-info {
         position: absolute;

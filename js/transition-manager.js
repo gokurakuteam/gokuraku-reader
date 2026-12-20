@@ -3,6 +3,12 @@
 // та чистим кросфейдом для інших сторінок без зависань (Zero-jank 60/120 FPS).
 
 const EASING_SPRING = 'cubic-bezier(0.2, 0, 0, 1)';
+function animateCover(clone, frames, options) {
+    // Keep the same trajectory without repainting shadows and corners each frame.
+    if (window.gokuMotion.light) frames = frames.map(({ transform }) => ({ transform }));
+    return clone.animate(frames, options);
+}
+
 const EXPAND_DURATION = 350;
 const COLLAPSE_DURATION = 320;
 
@@ -101,7 +107,7 @@ class TransitionManager {
     }
 
     prefersReducedMotion() {
-        return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return window.gokuMotion.matches;
     }
 
     /**
@@ -158,7 +164,7 @@ class TransitionManager {
         clone.style.width = `${targetRect.width}px`;
         clone.style.height = `${targetRect.height}px`;
         clone.style.transformOrigin = 'top left';
-        clone.style.willChange = 'transform, box-shadow';
+        clone.style.willChange = 'transform';
 
         const cloneImg = document.createElement('img');
         cloneImg.src = origin.coverUrl;
@@ -191,7 +197,7 @@ class TransitionManager {
 
         try {
             // Анімація виконується виключно через GPU-композитор (transform)
-            const animation = clone.animate([
+            const animation = animateCover(clone, [
                 {
                     transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scaleX}, ${scaleY})`,
                     borderRadius: `${24 / Math.min(scaleX, scaleY)}px`,
@@ -243,7 +249,7 @@ class TransitionManager {
         if (bgImageEl) {
             bgImageEl.style.transition = `opacity ${COLLAPSE_DURATION * 0.6}ms ease, filter ${COLLAPSE_DURATION * 0.6}ms ease`;
             bgImageEl.style.opacity = '0';
-            bgImageEl.style.filter = 'blur(20px)';
+            if (!window.gokuMotion.light) bgImageEl.style.filter = 'blur(20px)';
         }
 
         // Рендеримо каталог
@@ -282,7 +288,7 @@ class TransitionManager {
                 clone.style.width = `${fromRect.width}px`;
                 clone.style.height = `${fromRect.height}px`;
                 clone.style.transformOrigin = 'top left';
-                clone.style.willChange = 'transform, box-shadow';
+                clone.style.willChange = 'transform';
 
                 const cloneImg = document.createElement('img');
                 cloneImg.src = coverUrl;
@@ -313,7 +319,7 @@ class TransitionManager {
                 document.body.appendChild(clone);
 
                 try {
-                    const animation = clone.animate([
+                    const animation = animateCover(clone, [
                         {
                             transform: 'translate3d(0, 0, 0) scale(1, 1)',
                             borderRadius: '24px',

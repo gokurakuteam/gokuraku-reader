@@ -999,7 +999,7 @@
     opacity: 0;
     transform: translateY(16px);
     animation: staggerSlideUp 0.38s var(--md-sys-motion-easing-emphasized) forwards;
-    will-change: opacity, transform;
+
 }
 
 .stagger-delay-1 {
@@ -1082,7 +1082,7 @@
     position: fixed;
     border-radius: 24px;
     overflow: hidden;
-    will-change: transform, box-shadow;
+    will-change: transform;
 }
 
 .transition-flying-cover img {

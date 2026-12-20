@@ -7,7 +7,7 @@ let heroSlides = [];
 let heroThumbs = [];
 let heroPills = [];
 let paused = false;
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const reducedMotion = window.gokuMotion;
 
 function loadArt(image, primary, fallback) {
     const urls = [...new Set([primary, fallback].filter(Boolean))];
@@ -79,10 +79,13 @@ function switchSlide(index) {
     }
 }
 
+document.addEventListener('visibilitychange', resetTimer);
+window.addEventListener('motionchange', resetTimer);
+
 function resetTimer() {
     if (heroTimer) clearInterval(heroTimer);
     const hero = document.querySelector('.hero-showcase');
-    if (paused || heroSlides.length < 2 || !hero ||
+    if (document.hidden || reducedMotion.matches || paused || heroSlides.length < 2 || !hero ||
         hero.matches(':hover') && matchMedia('(hover: hover)').matches ||
         hero.querySelector('.hero-content:focus-within')) return;
     heroTimer = setInterval(() => {
@@ -198,7 +201,7 @@ export async function setupDynamicCarousel() {
 
         const hero = slidesContainer.closest('.hero-showcase');
         const playback = hero.querySelector('.hero-playback');
-        paused = reducedMotion.matches;
+        paused = false;
         function updatePlayback() {
             playback.dataset.paused = String(paused);
             playback.setAttribute('aria-label', paused ? 'Увімкнути автоперемикання' : 'Призупинити автоперемикання');

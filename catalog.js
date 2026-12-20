@@ -161,7 +161,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         if (randomShowcase) {
             randomShowcase.style.display = 'block';
             if (autoScroll) {
-                randomShowcase.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                randomShowcase.scrollIntoView({ behavior: window.gokuMotion.matches ? 'instant' : 'smooth', block: 'nearest' });
             }
         }
     }
@@ -354,7 +354,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
         renderManga(!initial);
 
-        if (!initial && mangaGrid && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (!initial && mangaGrid && !window.gokuMotion.matches) {
             viewAnimation = mangaGrid.animate([
                 { opacity: 0, transform: 'translateY(14px)' },
                 { opacity: 1, transform: 'translateY(0)' }

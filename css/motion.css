@@ -1,0 +1,37 @@
+/* Finish entry keyframes immediately so initially transparent content stays visible. */
+:root[data-motion="off"],
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after,
+:root[data-motion="off"] ::backdrop {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+}
+
+:root[data-motion="off"] {
+    --component-transition: none;
+    --component-animation: none;
+}
+
+:root[data-motion="light"] {
+    --slide-duration: 320ms;
+    --flower-animation: none;
+}
+
+/* Keep the slide, skip the extra full-screen masked snapshot. */
+:root[data-motion="light"] body::after { view-transition-name: none; }
+:root[data-motion="light"]::view-transition-new(root) {
+    animation: slide-in var(--slide-timing);
+}
+:root[data-motion="light"] .hero-banner-img,
+:root[data-motion="off"] .hero-banner-img {
+    transform: none;
+    transition: none;
+}
+:root[data-motion="light"] .page-wrapper.loading::before,
+:root[data-motion="light"] .profile-shapes span { animation: none; }
+:root[data-motion="off"] .hero-playback { display: none; }
+:root[data-motion="light"] { --slide-gap: 0px; }

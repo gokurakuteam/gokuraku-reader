@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const currentHash = window.location.hash.substring(1);
                 if (!currentHash || currentHash.startsWith('home')) {
                     e.preventDefault();
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: window.gokuMotion.matches ? 'instant' : 'smooth' });
                 }
             });
         }

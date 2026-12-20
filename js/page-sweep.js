@@ -9,7 +9,7 @@ export function beginNavigation(from, to) {
     entryIndex = nextIndex;
 
     if (!from || !document.startViewTransition ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+        window.gokuMotion.matches) return null;
 
     if (from === to) {
         if (to !== 'reader') return null;

@@ -1,7 +1,7 @@
 (() => {
     const root = document.documentElement;
     const entering = root.dataset.toolMotion === 'open';
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const reduced = window.gokuMotion;
     let pending = false;
 
     function revealWorkspace() {
@@ -9,11 +9,11 @@
         pending = false;
         if (reduced.matches) return;
         const panel = document.querySelector('main');
-        panel?.animate([
+        panel?.animate(reduced.light ? [{ opacity: .4 }, { opacity: 1 }] : [
             { clipPath: 'inset(0 41% 86% round 64px)', opacity: .15 },
             { clipPath: 'inset(2% 3% 4% round 36px)', opacity: 1, offset: .7 },
             { clipPath: 'inset(0 round 0px)', opacity: 1 }
-        ], { duration: 540, easing: 'cubic-bezier(.32, 0, .22, 1)' });
+        ], { duration: reduced.light ? 180 : 540, easing: 'cubic-bezier(.32, 0, .22, 1)' });
     }
 
     function fallback() {

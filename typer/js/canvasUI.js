@@ -563,7 +563,7 @@ Object.assign(window.CanvasStrip, {
         if (remaining) motion.frame = requestAnimationFrame(tick);
         else this.wheelMotion = null;
       };
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) tick(start+220);
+      if (window.gokuMotion.matches) tick(start+220);
       else motion.frame = requestAnimationFrame(tick);
 
     });

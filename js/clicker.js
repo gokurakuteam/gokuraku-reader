@@ -332,7 +332,7 @@ export function initClicker() {
     const $ = (s) => root.querySelector(s),
         tap = $('.ink-tap'),
         stock = $('#ink-stock');
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const motion = window.gokuMotion;
     let pageText,
         panel = 'press',
         ready = 0,
@@ -574,7 +574,7 @@ export function initClicker() {
         if (btn === tap) {
             if (performance.now() < ready) return;
             ready = performance.now() + speed();
-            $('.ink-delay').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], speed());
+            if (!motion.matches) $('.ink-delay').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], speed());
             const result = write(size(), tool());
             const rect = tap.getBoundingClientRect();
             spawnCoin(

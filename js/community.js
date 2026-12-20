@@ -60,7 +60,7 @@ function drawReactions(panel, data, act) {
         chip.setAttribute('aria-pressed', String(chosen));
         chip.onclick = () => {
             if (panel.getAttribute('aria-busy') === 'true') return;
-            if (!chosen && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+            if (!chosen && !window.gokuMotion.matches) {
                 chip.classList.add('burst');
             }
             act({ operation: heart ? 'like' : 'react',

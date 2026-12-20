@@ -238,7 +238,7 @@ Object.assign(window.CanvasStrip, {
         cancelAnimationFrame(this.wheelMotion.frame);
         this.wheelMotion = null;
       }
-      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const smooth = !window.gokuMotion.matches;
       if (smooth) {
         const motion = this.wheelMotion || (this.wheelMotion = { x: 0, y: 0, zoom: 0, frame: 0 });
         if (e.ctrlKey || e.metaKey) {

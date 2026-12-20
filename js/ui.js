@@ -330,7 +330,7 @@ export function updateReadButton(manga) {
 
 function hintSwipe(list, history) {
     const row = history ? list.firstElementChild : list.querySelector('li:not(.read-chapter)') || list.firstElementChild;
-    if (!row || !matchMedia('(max-width: 768px) and (prefers-reduced-motion: no-preference)').matches) return;
+    if (!row || window.gokuMotion.matches || !matchMedia('(max-width: 768px)').matches) return;
     const key = history ? 'historySwipeHintViews' : 'chapterSwipeHintViews';
     const observer = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting || entry.intersectionRatio < 0.6) return;

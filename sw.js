@@ -1,7 +1,7 @@
-const CACHE_NAME = 'gokuraku-cache-v28';
+const CACHE_NAME = 'gokuraku-cache-v29';
 const SCOPE = new URL(self.registration.scope);
 const ESSENTIAL_ASSETS = [
-  './', 'index.html', '404.html', 'offline.html', 'css/offline.css', 'js/library.js', 'icons/icon-192.png', 'reader.html', 'main.js', 'catalog.js',
+  './', 'index.html', 'js/motion.js', 'css/motion.css', '404.html', 'offline.html', 'css/offline.css', 'js/library.js', 'icons/icon-192.png', 'reader.html', 'main.js', 'catalog.js',
   'storage-manager.js', 'data-manager.js', 'support-zsu-block.js', 'js/vendor/purify.es.mjs',
   'js/vendor/lucide.min.js', 'js/community.js', 'js/editions.js', 'js/vendor/marked.mjs', 'js/vendor/fflate.min.js', 'js/book-import.js', 'js/github.js', 'js/cloud.js', 'js/publications.js', 'js/publisher.js', 'js/publisher-picker.js', 'js/supabase-config.js', 'js/vendor/supabase.mjs', 'images/page-seam.svg', 'icons/icon-256.ico',
   ...['theme','main','home','catalog','title','reader','cabinet','404'].map(name => 'css/' + name + '.css'),

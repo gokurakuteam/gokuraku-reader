@@ -11,16 +11,20 @@ function syncSnow() {
     });
 
     const layer = document.querySelector('.snowfall');
-    if (!enabled) {
+    if (!enabled || window.gokuMotion.matches || document.hidden) {
         layer?.remove();
         return;
     }
-    if (layer) return;
+    if (layer?.dataset.motion === document.documentElement.dataset.motion) return;
+    layer?.remove();
 
     const snow = document.createElement('div');
     snow.className = 'snowfall';
     snow.setAttribute('aria-hidden', 'true');
-    const count = Math.min(80, Math.ceil(window.innerWidth / 16));
+    snow.dataset.motion = document.documentElement.dataset.motion;
+    const count = window.gokuMotion.light
+        ? Math.min(28, Math.ceil(window.innerWidth / 30))
+        : Math.min(80, Math.ceil(window.innerWidth / 16));
     for (let i = 0; i < count; i++) {
         const flake = document.createElement('i');
         const depth = Math.random();
@@ -36,6 +40,8 @@ function syncSnow() {
 }
 
 export function initSnow() {
+    window.addEventListener('motionchange', syncSnow);
+    document.addEventListener('visibilitychange', syncSnow);
     syncSnow();
     window.addEventListener('storage', event => {
         if (!event.key || event.key === key) syncSnow();
