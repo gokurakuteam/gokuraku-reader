@@ -1,3 +1,5 @@
+import { publications, mergePublications } from './js/publications.js';
+
 let mangaData = [];
 
 let loadPromise = null;
@@ -6,11 +8,9 @@ export function loadMangaData() {
     if (!loadPromise) {
         loadPromise = (async () => {
             try {
-                const response = await fetch('api/manga-list.json');
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-                mangaData = await response.json();
+                const additions = await publications();
+                mangaData = [];
+                mergePublications(mangaData, additions);
                 mangaData.forEach(m => {
                     m._updateTime = m.latestUpdate ? new Date(m.latestUpdate).getTime() : 0;
                 });
@@ -24,38 +24,30 @@ export function loadMangaData() {
     return loadPromise;
 }
 
-const detailedMangaFetched = new Set();
+const detailRequests = new Map();
 
 export async function fetchMangaDetails(id) {
     await loadMangaData(); // Ensure manga list is loaded before resolving IDs
-    let identifier = id;
-    if (typeof id === 'number' || (typeof id === 'string' && !isNaN(id))) {
-        // Find slug if it's a numeric ID
-        const manga = mangaData.find(m => m.id === parseInt(id));
-        if (manga && manga.slug) {
-            identifier = manga.slug;
-        }
+    const manga = getMangaById(id);
+    if (!manga) return;
+    if (!detailRequests.has(manga.id)) {
+        detailRequests.set(manga.id, Promise.resolve().then(() => loadDetails(manga)));
     }
+    return detailRequests.get(manga.id);
+}
 
-    if (detailedMangaFetched.has(identifier)) return;
-
+async function loadDetails(manga) {
     try {
-        const response = await fetch(`api/manga/${identifier}.json`);
-        if (!response.ok) throw new Error(`Failed to load details for ${identifier}`);
-        
-        const fullData = await response.json();
-        
-        // Update local mangaData with the full data
-        const index = mangaData.findIndex(m => m.id === fullData.id);
-        if (index !== -1) {
-            mangaData[index] = fullData;
-        } else {
-            mangaData.push(fullData);
-        }
-        
-        detailedMangaFetched.add(identifier);
+        const details = await publications(manga.id);
+        const books = [];
+        mergePublications(books, details, true);
+        const book = books.find(item => item.id === manga.id);
+        if (!book) throw Error('Тайтл недоступний.');
+        Object.assign(manga, book, { _updateTime: Date.parse(book.latestUpdate) || 0 });
     } catch (error) {
-        console.error("Could not fetch manga details:", error);
+        detailRequests.delete(manga.id);
+        console.error('Could not fetch manga details:', error);
+        throw error;
     }
 }
 

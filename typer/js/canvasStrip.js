@@ -19,6 +19,7 @@ window.CanvasStrip = {
     this.inlineEditor = document.getElementById('canvas-inline-editor');
 
     this.resizeCanvas();
+    new ResizeObserver(() => this.resizeCanvas()).observe(this.viewport);
     window.addEventListener('resize', () => this.resizeCanvas());
 
     this.bindTabsAndCustomPickers();
@@ -34,10 +35,20 @@ window.CanvasStrip = {
     this.updateHotkeyLabels();
     this.refreshIcons();
     this.scanImport = this.restoreDraft();
+    this.bindImports();
+    window.addEventListener('beforeunload', event => {
+      if (this.projectRevision === this.savedRevision) return;
+      event.preventDefault();
+      event.returnValue = true;
+    });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.saveDraft();
     });
     this.requestRender();
+    document.fonts.addEventListener('loadingdone',()=>{
+      this.maskCache = this.warpCache = this.textPlacementCache = null;
+      this.requestRender();
+    });
     document.fonts.ready.then(() => {
       this.invalidateScanLayer();
       this.requestRender();

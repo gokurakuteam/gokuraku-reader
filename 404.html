@@ -4,16 +4,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
+    <script>
+        const legacy = location.pathname.match(/\/read-(\d+)-(\d+)\.html$/);
+        if (legacy) {
+            const [, manga, entry] = legacy;
+            location.replace('./' + (location.hash || `#reader?mangaId=${manga}&chapterId=${entry}&entry=${entry}`));
+        }
+    </script>
     <title>Сторінку не знайдено</title>
+    <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/404.css">
     <link rel="icon" type="image/x-icon" href="icons/icon-256.ico">
+    <script type="module">
+        import { initTheme } from './js/theme.js';
+        initTheme();
+    </script>
 </head>
 <body>
     <main id="app">
         <div class="not-found-container">
             <h1>404</h1>
-            <p>На жаль, сторінку, яку ви шукаєте, не існує.</p>
+            <p>На жаль, сторінки, яку ви шукаєте, не існує.</p>
             <a href="index.html" class="button-primary">Повернутися на головну</a>
         </div>
     </main>

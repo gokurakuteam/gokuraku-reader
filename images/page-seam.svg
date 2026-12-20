@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 1000">
+  <!-- The page supplies the color. Each group has its own local pivot. -->
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .spin { animation: turn 520ms ease-in-out infinite alternate; }
+      .bob { animation: bounce 390ms ease-in-out infinite alternate; }
+      .pop { animation: pop 285ms ease-in-out infinite alternate; }
+      .late { animation-delay: -170ms; }
+      .reverse { animation-direction: alternate-reverse; animation-delay: -80ms; }
+    }
+    @keyframes turn {
+      from { transform: translateX(-8px) rotate(-24deg) scale(.86); }
+      65% { transform: translateX(6px) rotate(34deg) scale(1.05); }
+      to { transform: translateX(2px) rotate(56deg) scale(.96); }
+    }
+    @keyframes bounce {
+      from { transform: translate(-13px, 5px) rotate(-12deg) scale(.84, 1.08); }
+      60% { transform: translate(10px, -6px) rotate(8deg) scale(1.08, .94); }
+      to { transform: translate(6px, -2px) rotate(14deg); }
+    }
+    @keyframes pop {
+      from { transform: translateY(6px) scale(.48); }
+      72% { transform: translateY(-4px) scale(1.16); }
+      to { transform: scale(1); }
+    }
+  </style>
+  <defs>
+    <path id="spark" d="M0 -26Q4 -4 25 0Q4 4 0 26Q-4 4 -25 0Q-4 -4 0 -26"/>
+    <g id="bloom">
+      <ellipse rx="17" ry="43"/>
+      <ellipse rx="17" ry="43" transform="rotate(45)"/>
+      <ellipse rx="17" ry="43" transform="rotate(90)"/>
+      <ellipse rx="17" ry="43" transform="rotate(135)"/>
+    </g>
+    <path id="squiggle" fill="none" stroke="black" stroke-width="14" stroke-linecap="round"
+          d="M-45 5Q-34 -21 -22 0T0 0T22 0T45 -5"/>
+    <path id="pebble" d="M-33 10Q-39 -8 -17 -31Q-6 -43 12 -28L33 -7Q47 11 22 22Q-24 42 -33 10"/>
+    <circle id="ring" r="20" fill="none" stroke="black" stroke-width="11"/>
+  </defs>
+
+  <g transform="translate(145 36) rotate(-24)"><rect class="bob" x="-35" y="-11" width="70" height="22" rx="11"/></g>
+  <g transform="translate(63 57) scale(.55)"><use href="#spark" class="pop"/></g>
+  <g transform="translate(105 123) scale(1.16)"><use href="#bloom" class="spin"/></g>
+  <circle cx="181" cy="104" r="7" opacity=".65"/>
+  <g transform="translate(181 165) scale(.65)"><use href="#ring" class="pop late"/></g>
+
+  <g transform="translate(128 220) rotate(12)"><use href="#squiggle" class="bob reverse"/></g>
+  <g transform="translate(49 254)"><circle class="pop" r="10"/></g>
+  <g transform="translate(151 307) scale(1.26)"><use href="#pebble" class="spin reverse"/></g>
+  <g transform="translate(76 324) scale(.76)"><use href="#spark" class="pop late"/></g>
+
+  <g transform="translate(92 411) rotate(-20)">
+    <g class="bob late">
+      <rect x="-55" y="-17" width="110" height="24" rx="12"/>
+      <rect x="-25" y="13" width="71" height="13" rx="6.5" opacity=".66"/>
+    </g>
+  </g>
+  <g transform="translate(183 399) scale(.54)"><use href="#bloom" class="spin late"/></g>
+  <g transform="translate(132 505) scale(1.83)"><use href="#spark" class="spin reverse"/></g>
+  <g transform="translate(66 482) scale(.62)"><use href="#spark" class="pop"/></g>
+  <circle cx="197" cy="532" r="9" opacity=".72"/>
+
+  <g transform="translate(88 594) scale(1.46)"><use href="#ring" class="bob"/></g>
+  <g transform="translate(162 612) rotate(34)"><rect class="bob reverse" x="-13" y="-30" width="26" height="60" rx="13"/></g>
+  <g transform="translate(143 709)">
+    <g class="spin late">
+      <rect x="-51" y="-16" width="102" height="32" rx="16"/>
+      <rect x="-16" y="-51" width="32" height="102" rx="16"/>
+    </g>
+  </g>
+  <g transform="translate(61 692) scale(.45)"><use href="#pebble" class="spin"/></g>
+  <g transform="translate(89 795) rotate(22) scale(.86)"><use href="#squiggle" class="bob late"/></g>
+  <g transform="translate(182 793) scale(.87)"><use href="#spark" class="pop reverse"/></g>
+
+  <g transform="translate(128 890) scale(1.27)">
+    <path class="spin reverse" fill-rule="evenodd" d="M0 -33C27 -57 58 -24 33 0C58 24 27 57 0 33C-27 57 -58 24 -33 0C-58 -24 -27 -57 0 -33M-10 0A10 10 0 1 0 10 0A10 10 0 1 0 -10 0"/>
+  </g>
+  <circle cx="49" cy="909" r="6"/>
+  <g transform="translate(82 965) scale(.6)"><use href="#ring" class="pop late"/></g>
+  <g transform="translate(173 967) scale(.53)"><use href="#spark" class="pop"/></g>
+</svg>

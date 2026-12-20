@@ -8,12 +8,42 @@
   if (!state.folders.some(f => f.id === state.active)) state.active = state.folders[0].id;
   const current = () => state.folders.find(f => f.id === state.active);
   const save = () => { current().presets = AppState.presets; localStorage.setItem(key, JSON.stringify(state)); window.CanvasStrip?.markProjectChanged(); };
+  const titles = id => editorAsset('titles:' + id).then(list => list || []);
+  async function renderTitles() {
+    const id = state.active;
+    const container = document.getElementById('titles');
+    container.replaceChildren();
+    const list = await titles(id);
+    if (state.active !== id) return;
+    container.replaceChildren();
+    list.forEach((title,index) => {
+      const row = document.createElement('div');
+      const insert = document.createElement('button');
+      const remove = document.createElement('button');
+      insert.className = remove.className = 'm3-btn m3-btn-sm';
+      const img = new Image();
+      img.src = title.data;
+      insert.append(img,title.name);
+      insert.title = 'Вставити назву на сторінку';
+      insert.onclick = () => CanvasStrip.insertTitle(title.data);
+      remove.textContent = '×';
+      remove.title = 'Видалити назву з теки';
+      remove.onclick = async () => {
+        if (!await AppDialogs.confirm('Видалити «' + title.name + '» з теки?')) return;
+        await editorAsset('titles:'+id,list.filter((_,i)=>i!==index));
+        await renderTitles();
+      };
+      row.append(insert,remove);
+      container.append(row);
+    });
+  }
   const refresh = () => {
     const select = document.getElementById('style-folder-select');
     select.replaceChildren();
     state.folders.forEach(folder => { const option = document.createElement('option'); option.value = folder.id; option.textContent = folder.name; select.append(option); });
     select.value = state.active;
     window.CanvasStrip.renderPresets();
+    renderTitles().catch(error => AppDialogs.alert(error.message));
   };
   const selectFolder = id => { state.active = id; AppState.presets = current().presets; save(); refresh(); };
   AppState.presets = current().presets;
@@ -26,6 +56,28 @@
   } };
   window.addEventListener('DOMContentLoaded', () => {
     refresh();
+    document.getElementById('title-file').onchange = async event => {
+      const files = [...event.target.files];
+      event.target.value = '';
+      const id = state.active;
+      try {
+        const list = await titles(id);
+        for (const file of files) {
+          if (file.type !== 'image/png') throw new Error('Виберіть PNG.');
+          const bitmap = await createImageBitmap(file);
+          bitmap.close();
+          const data = await new Promise((resolve,reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+          });
+          list.push({name:file.name,data});
+        }
+        await editorAsset('titles:'+id,list);
+        await renderTitles();
+      } catch (error) { await AppDialogs.alert(error.message); }
+    };
     document.getElementById('style-folder-select').addEventListener('change', e => selectFolder(e.target.value));
     document.getElementById('folder-create').addEventListener('click', async () => {
       const name = await AppDialogs.text('Назва нової теки'); if (!name) return;
@@ -36,7 +88,8 @@
     });
     document.getElementById('folder-delete').addEventListener('click', async () => {
       if (state.folders.length === 1) { await AppDialogs.alert('Потрібно залишити хоча б одну теку.'); return; }
-      if (!await AppDialogs.confirm(`Видалити теку «${current().name}» та всі її стилі?`)) return;
+      if (!await AppDialogs.confirm(`Видалити теку «${current().name}» разом зі стилями й назвами?`)) return;
+      await editorAsset("titles:"+state.active,null);
       state.folders = state.folders.filter(f => f.id !== state.active); selectFolder(state.folders[0].id);
     });
     document.getElementById('folder-export').addEventListener('click', async () => {
@@ -45,7 +98,7 @@
         const used = new Set(folder.presets.map(p => p.font).filter(Boolean));
         const stored = await FontLibrary.list();
         const fonts = stored.filter(font => used.has(font.name)).map(font => ({ name: font.name, data: FontLibrary.encode(font.buffer) }));
-        const blob = new Blob([JSON.stringify({format:'typer-style-folder', version:2, name:folder.name, presets:folder.presets, fonts}, null, 2)], {type:'application/json'});
+        const blob = new Blob([JSON.stringify({format:'typer-style-folder', version:2, name:folder.name, presets:folder.presets, titles:await titles(folder.id), fonts}, null, 2)], {type:'application/json'});
         const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `${folder.name.replace(/[\\/<>:"|?*]/g, '_')}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (error) { await AppDialogs.alert(`Не вдалося експортувати теку: ${error.message}`); }
     });
@@ -59,7 +112,12 @@
           const mapping = await FontLibrary.importFonts(data.fonts);
           data.presets.forEach(preset => { if (mapping.has(preset.font)) preset.font = mapping.get(preset.font); });
         }
-        const folder = { id: crypto.randomUUID(), name: data.name, presets: data.presets }; state.folders.push(folder); selectFolder(folder.id);
+        const folder = { id: crypto.randomUUID(), name: data.name, presets: data.presets };
+        if (data.titles) {
+          if (!Array.isArray(data.titles) || !data.titles.every(t => typeof t?.name === 'string' && /^data:image\/png;base64,/i.test(t.data))) throw new Error('Невірний формат назви');
+          await editorAsset('titles:'+folder.id,data.titles);
+        }
+        state.folders.push(folder); selectFolder(folder.id);
         window.CanvasStrip.renderFontPicker(); window.CanvasStrip.requestRender();
       } catch (error) { await AppDialogs.alert(`Не вдалося імпортувати теку: ${error.message}`); }
     });

@@ -106,19 +106,25 @@ window.AppState = {
   },
 
   snapshot(includeTranslation = false) {
-    return JSON.stringify({
-      items: this.items.map(({ pngImg, ...item }) => item),
+    // Keep immutable PNG strings out of repeated serialization during dragging.
+    const images = new Map();
+    const json = JSON.stringify({
+      items: this.items.map(({ pngImg, pngDataUrl, ...item }) => {
+        if(pngDataUrl) images.set(item.id,pngDataUrl);
+        return item;
+      }),
       activeTransIndex: includeTranslation ? this.activeTransIndex : undefined,
       translationRevision: includeTranslation ? this.translationRevision || 0 : undefined
     });
+    return {json,images};
   },
 
   saveSnapshot(includeTranslation = false) {
     const snap = this.snapshot(includeTranslation);
-    if (this.undoStack.at(-1) === snap) return;
+    if (this.undoStack.at(-1)?.json === snap.json) return;
     this.undoStack.push(snap);
     while (this.undoStack.length > 1 && (this.undoStack.length > 40 ||
-      this.undoStack.reduce((bytes, entry) => bytes + entry.length * 2, 0) > 16 * 1024 * 1024)) {
+      this.undoStack.reduce((bytes, entry) => bytes + entry.json.length * 2, 0) > 16 * 1024 * 1024)) {
       this.undoStack.shift();
     }
     this.redoStack = [];
@@ -134,7 +140,9 @@ window.AppState = {
 
   restoreHistory(source, destination) {
     if (!source.length) return;
-    const snapshot = JSON.parse(source.pop());
+    const {json,images}=source.pop();
+    const snapshot = JSON.parse(json);
+    for(const item of snapshot.items) if(images.has(item.id)) item.pngDataUrl=images.get(item.id);
     const includesTranslation = snapshot.activeTransIndex !== undefined &&
       snapshot.translationRevision === (this.translationRevision || 0);
     destination.push(this.snapshot(includesTranslation));
@@ -168,6 +176,7 @@ window.AppState = {
       type: style.useGradient ? 'gradient' : (style.glowBlur > 0 ? 'glow' : 'solid'),
       fill: style.fillColor,
       useGradient: !!style.useGradient,
+      gradientAngle: style.gradientAngle ?? 90,
       grad2: style.gradColor2 || '#ffffff',
       stroke: style.strokeColor || '#ffffff',
       strokeWidth: style.strokeWidth || 0,

@@ -12,7 +12,7 @@ const maskContext = mask.getContext('2d', { willReadFrequently: true });
 const inkContext = ink.getContext('2d');
 const tools = [...document.querySelectorAll('[data-tool]')];
 const endpoint = 'https://sanster-iopaint-lama.hf.space/api/v1/inpaint';
-const collator = new Intl.Collator('uk', { numeric: true });
+const { collator } = EditorFiles;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const pages = [];
 const cleanQueue = [];
@@ -29,6 +29,12 @@ let index = -1;
 let selectedTool = 'paint';
 let operation = '';
 let importing = false;
+let unexportedEdits = false;
+window.addEventListener('beforeunload', event => {
+  if (!unexportedEdits && operation !== 'export' && !pages.some(page => page.maskBounds || page.jobs.length)) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 let gesture = null;
 let noticeTimer;
 let transition;
@@ -75,8 +81,9 @@ function controls() {
   $('queue-count').textContent = cleanQueue.length;
   $('clean').setAttribute('aria-label', cleanQueue.length
     ? `Очистити маску. У черзі: ${cleanQueue.length}` : 'Очистити маску');
-  $('export').disabled = locked || importing || pending || !page;
-  $('export').title = pending ? 'Експорт ZIP доступний після обробки ШІ' : 'Експорт ZIP';
+  $('import-project').disabled = $('add').disabled;
+  $('transfer').disabled = $('save-project').disabled = $('typer-file').disabled = locked || importing || pending || !page;
+  $('merge').disabled = $('transfer').disabled || index+1>=pages.length;
   for (const id of ['fit', 'smaller', 'larger']) $(id).disabled = locked || !page;
   $('stage').setAttribute('aria-busy', String(Boolean(operation)));
   syncProcessingRegion(runningJob?.page === page ? runningJob : undefined);
@@ -138,7 +145,7 @@ function addEntry(page, thumbnail) {
   thumb.src = thumbnail;
   caption.className = 'page-caption';
   number.className = 'page-number';
-  number.textContent = String(page.order + 1).padStart(2, '0');
+  number.textContent = EditorFiles.pageNumber(page.order);
   name.className = 'page-name';
   name.textContent = page.file.name;
   caption.append(number, name);
@@ -148,24 +155,6 @@ function addEntry(page, thumbnail) {
   $('pages').append(li);
   page.button = button;
   page.thumb = thumb;
-}
-
-const archiveImage = /\.(apng|avif|bmp|gif|hei[cf]|ico|jpe?g|jxl|png|svg|tiff?|webp)$/i;
-
-async function readZip(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const entries = await new Promise((resolve, reject) => {
-    fflate.unzip(bytes, {
-      filter: ({ name }) => archiveImage.test(name) &&
-        !name.split(/[\/\\]/).some((part) => part.startsWith('.') || part === '__MACOSX'),
-    }, (error, content) => error ? reject(error) : resolve(content));
-  });
-  return Object.keys(entries).sort(collator.compare).map((path) => {
-    const name = path.split(/[\/\\]/).pop();
-    const extension = name.match(archiveImage)[1].toLowerCase();
-    const format = { jpg: 'jpeg', ico: 'x-icon', svg: 'svg+xml' }[extension] || extension;
-    return new File([entries[path]], name, { type: `image/${format}` });
-  });
 }
 
 async function importImage(file) {
@@ -182,6 +171,7 @@ async function importImage(file) {
 
 async function importFiles(files) {
   if (importing || operation) return;
+  if (!$('chapter').value && files.length === 1 && /\.zip$/i.test(files[0].name)) $('chapter').value = files[0].name.slice(0,-4);
   importing = true;
   controls();
   let skipped = 0;
@@ -192,7 +182,7 @@ async function importFiles(files) {
       let images = [file];
       if (/\.zip$/i.test(file.name) || /^(application\/zip|application\/x-zip-compressed)$/i.test(file.type)) {
         try {
-          images = await readZip(file);
+          images = await EditorFiles.readImages(file);
           if (!images.length) archiveErrors.push(`${file.name} — немає зображень`);
         } catch {
           archiveErrors.push(`${file.name} — не вдалося розпакувати`);
@@ -468,6 +458,7 @@ function snapshot(context, rect) {
 function changed(layers) {
   const page = activePage();
   if (layers.some(({ context }) => context === imageContext)) {
+    unexportedEdits = true;
     page.pictureDirty = true;
     page.thumb.src = preview(picture);
   }
@@ -584,7 +575,15 @@ viewport.addEventListener('pointermove', (event) => {
 });
 
 viewport.addEventListener('contextmenu', (event) => {
-  if (event.ctrlKey && sheet.contains(event.target)) event.preventDefault();
+  if (!activePage() || gesture) return;
+  event.preventDefault();
+  const panel = $('quick');
+  $('quick-size').value = $('size').value;
+  $('quick-color').value = $('color').value;
+  $('diameter').value = $('size').value + ' px';
+  panel.showPopover();
+  panel.style.left = Math.max(0, Math.min(event.clientX, innerWidth - panel.offsetWidth - 8)) + 'px';
+  panel.style.top = Math.max(0, Math.min(event.clientY, innerHeight - panel.offsetHeight - 8)) + 'px';
 });
 viewport.addEventListener('pointerleave', () => { cursor.hidden = true; lastMouse = null; hideLoupe(); });
 viewport.addEventListener('pointerup', (event) => {
@@ -887,50 +886,33 @@ async function exportPages() {
     applyActiveJob();
     await savePage(activePage());
     const chunks = [];
-    const archive = new fflate.Zip((error, bytes) => {
-      if (error) throw error;
-      chunks.push(bytes);
-    });
-    const digits = Math.max(2, String(pages.length).length);
+    const archive = new EditorFiles.Zip(bytes => chunks.push(bytes));
     for (const page of pages) {
       notify(`Експорт ${page.order + 1} / ${pages.length}`, { persistent: true });
       await applyExportJob(page);
       let file = page.edited || page.file;
-      let name = page.file.name.replace(/[/\\\u0000-\u001f]/g, '_');
-      const base = name.replace(/\.[^.]+$/, '') || 'сторінка';
-      if (page.edited) name = base + '.png';
-      if (!page.edited && !/\.[a-z0-9]+$/i.test(name)) {
+      let extension = page.edited ? 'png' : file.name.match(EditorFiles.imageType)?.[1];
+      if (!extension) {
         const bitmap = await createImageBitmap(file);
         try {
           const output = canvas(bitmap.width, bitmap.height);
           output.getContext('2d').drawImage(bitmap, 0, 0);
           file = await png(output);
-          name = base + '.png';
+          extension = 'png';
         } finally {
           bitmap.close();
         }
       }
-      const entry = new fflate.ZipPassThrough(`${String(page.order + 1).padStart(digits, '0')}-${name}`);
-      archive.add(entry);
-      const reader = file.stream().getReader();
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          entry.push(value);
-        }
-        entry.push(new Uint8Array(), true);
-      } finally {
-        reader.releaseLock();
-      }
+      await archive.add(EditorFiles.pageName(page.order, extension), file);
     }
-    archive.end();
+    await archive.close();
     const url = URL.createObjectURL(new Blob(chunks, { type: 'application/zip' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'klin.zip';
+    link.download = ($('chapter').value.trim().replace(/[\\/:*?"<>|]/g,'_') || 'klin') + '.zip';
     document.body.append(link);
     link.click();
+    unexportedEdits = false;
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     notify(pages.some((page) => page.maskBounds || page.jobs.some((job) => job.error)) ? 'ZIP готовий. Необроблені маски пропущено.' : 'ZIP готовий');
@@ -965,7 +947,7 @@ $('larger').onclick = () => animateZoom((zoomMotion?.target || activePage().scal
 $('fit').onclick = () => animateZoom(null, viewportCenter());
 $('clean').onclick = clean;
 $('clear').onclick = () => clearMask();
-$('export').onclick = exportPages;
+
 for (const button of tools) button.onclick = () => { if (!gesture) chooseTool(button.dataset.tool); };
 
 let dragDepth = 0;
@@ -1160,3 +1142,139 @@ resizeHandle.onkeydown = (event) => {
 };
 window.addEventListener('resize', () => setPanelSize());
 setPanelSize();
+
+for (const id of ['size','color']) {
+  $('quick-' + id).oninput = event => {
+    $(id).value = event.target.value;
+    $(id).dispatchEvent(new Event('input'));
+    $('diameter').value = $('size').value + ' px';
+  };
+}
+for (const tool of ['paint','mask']) $(tool + '-now').onclick = () => {
+  chooseTool(tool);
+  $('quick').hidePopover();
+};
+$('import-project').onclick = () => { $('project').hidePopover(); $('files').click(); };
+$('save-project').onclick = () => { $('project').hidePopover(); exportPages(); };
+$('transfer').onclick = () => sendChapter(false);
+$('typer-file').onclick = () => sendChapter(true);
+async function sendChapter(download) {
+  if ($('transfer').disabled) return;
+  $('project').hidePopover();
+  if (pages.some(p => p.maskBounds || p.jobs.some(job => job.error)) &&
+      !confirm('Необроблені маски залишаться у клінері. Перенести лише готові зміни?')) return;
+  const target = download ? null : window.open('about:blank', '_blank');
+  if (!download && !target) return notify('Дозволь відкриття вкладки тайпера', {error:true});
+  operation = 'export';
+  controls();
+  try {
+    applyActiveJob();
+    await savePage(activePage());
+    const scans = [];
+    for (const page of pages) {
+      notify(`Передача ${page.order + 1} / ${pages.length}`, {persistent:true});
+      await applyExportJob(page);
+      const cleanBlob = page.edited || page.file;
+      const bitmap = await createImageBitmap(cleanBlob);
+      scans.push({ id: crypto.randomUUID(), name: page.file.name, width: bitmap.width,
+        height: bitmap.height, cleanBlob, origBlob: page.file });
+      bitmap.close();
+    }
+    if (download) {
+      await saveTyper(scans);
+      notify('Проєкт .typer готовий');
+      return;
+    }
+    const key = crypto.randomUUID();
+    await editorAsset(key, {projectName: $('chapter').value, pages: scans, items: []});
+    target.location.replace('../typer/#clean=' + key);
+    notify('Сторінки передано у тайпер');
+  } catch (error) {
+    target?.close();
+    notify('Не вдалося передати сторінки. ' + error.message, {error:true});
+  } finally { operation = ''; controls(); }
+};
+
+async function saveTyper(scans) {
+  const chunks=[];
+  const zip=new EditorFiles.Zip(bytes=>chunks.push(bytes));
+  const pages=[];
+  for(const [i,{cleanBlob,origBlob,...page}] of scans.entries()) {
+    const cleanPath='scans/'+i+'-clean', origPath='scans/'+i+'-original';
+    await zip.add(cleanPath,cleanBlob);
+    await zip.add(origPath,origBlob);
+    pages.push({...page,cleanPath,origPath,cleanType:cleanBlob.type,origType:origBlob.type});
+  }
+  const projectName=$('chapter').value.trim()||'klin';
+  await zip.add('project.json',new Blob([JSON.stringify({version:1,projectName,pages,items:[]})]));
+  await zip.close();
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob(chunks,{type:'application/zip'}));
+  link.download=projectName.replace(/[\\/:*?"<>|]/g,'_')+'.typer';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
+
+async function joinPages(direction) {
+  $('merge-options').hidePopover();
+  if($('merge').disabled) return;
+  const pair=pages.slice(index,index+2);
+  if(pair.some(p=>p.jobs.length || p.maskBounds)) return notify('Спочатку оброби або скинь маски на обох сторінках',{error:true});
+  if(direction==='left') pair.reverse();
+  operation='join';
+  controls();
+  const target=index;
+  try {
+    await savePage(activePage());
+    const vertical=direction==='down';
+    let thumbnail;
+    async function combine(clean) {
+      const images=[];
+      try {
+        for(const p of pair) images.push(await createImageBitmap(clean && p.edited || p.file));
+        const [a,b]=images;
+        const w=vertical?Math.max(a.width,b.width):a.width+b.width;
+        const h=vertical?a.height+b.height:Math.max(a.height,b.height);
+        if(w*h>32*1024*1024 || Math.max(w,h)>16383) throw new Error('Склейка перевищить ліміт експорту тайпера (32 Мп, 16383 px на бік).');
+        const result=canvas(w,h),ctx=result.getContext('2d');
+        ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+        ctx.drawImage(a,0,0);
+        ctx.drawImage(b,vertical?0:a.width,vertical?a.height:0);
+        thumbnail=preview(result);
+        return await png(result);
+      } finally {images.forEach(img=>img.close());}
+    }
+    const original=await combine(false);
+    const edited=pair.some(p=>p.edited)?await combine(true):null;
+    const file=new File([original],pages[target].file.name.replace(/\.[^.]+$/,'')+'-join.png',{type:'image/png'});
+    const joined={file,edited,order:target,undo:[],redo:[],zoom:null,jobs:[]};
+    for(const p of pair) {
+      discardHistory(p.undo);discardHistory(p.redo);
+      p.button.parentElement.remove();
+    }
+    pages.splice(target,2,joined);
+    addEntry(joined,thumbnail);
+    $('pages').insertBefore(joined.button.parentElement,pages[target+1]?.button.parentElement || null);
+    pages.forEach((p,i)=>{
+      p.order=i;
+      p.button.querySelector('.page-number').textContent=EditorFiles.pageNumber(i);
+    });
+    index=-1;
+    unexportedEdits=true;
+    operation='';
+    await openPage(target);
+    notify('Сторінки склеєно');
+  } catch(error) {notify(error.message,{error:true});}
+  finally {operation='';controls();}
+}
+for(const button of document.querySelectorAll('[data-join]')) button.onclick=()=>joinPages(button.dataset.join);
+for(const [id,trigger] of [['project','export'],['merge-options','merge']]) {
+  const panel=$(id);
+  panel.addEventListener('toggle',event=>{
+    if(event.newState!=='open')return;
+    const rect=$(trigger).getBoundingClientRect();
+    panel.style.left=Math.max(5,Math.min(innerWidth-panel.offsetWidth-5,rect.left))+'px';
+    panel.style.top=Math.max(5,Math.min(innerHeight-panel.offsetHeight-5,
+      rect.top>panel.offsetHeight+10?rect.top-panel.offsetHeight-6:rect.bottom+6))+'px';
+  });
+}

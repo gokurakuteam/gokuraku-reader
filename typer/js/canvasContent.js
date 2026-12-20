@@ -2,35 +2,20 @@ Object.assign(window.CanvasStrip, {
   async expandScanFiles(files) {
     const images = [];
     const errors = [];
-    const imageType = /\.(avif|bmp|gif|ico|jpe?g|jxl|png|svg|webp)$/i;
     for (const file of files) {
       if (!/\.zip$/i.test(file.name)) {
         images.push(file);
         continue;
       }
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const content = await new Promise((resolve, reject) => {
-          fflate.unzip(bytes, {
-            filter: ({name}) => {
-              const parts = name.split('/');
-              return imageType.test(name) && !parts.some(part => part.startsWith('.') || part === '__MACOSX');
-            }
-          }, (error, entries) => error ? reject(error) : resolve(entries));
-        });
-        const entries = Object.entries(content);
-        if (!entries.length) throw new Error('в архіві немає зображень');
-        for (const [path, bytes] of entries) {
-          const name = path.split('/').pop();
-          const ext = name.match(imageType)[1].toLowerCase();
-          const type = {jpg:'jpeg', svg:'svg+xml', ico:'x-icon'}[ext] || ext;
-          images.push(new File([bytes], name, {type: 'image/' + type}));
-        }
+        const scans = await EditorFiles.readImages(file);
+        if (!scans.length) throw new Error('в архіві немає зображень');
+        for (const scan of scans) images.push(scan);
       } catch (error) {
         errors.push(`${file.name} — ${error.message}`);
       }
     }
-    images.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}));
+    images.sort((a, b) => EditorFiles.collator.compare(a.name, b.name));
     return {images, errors};
   },
 
@@ -39,6 +24,7 @@ Object.assign(window.CanvasStrip, {
     const pages = [];
     let failed = 0;
     for (const file of images) {
+      this.activity(`Клін · ${pages.length+failed+1} / ${images.length}`);
       try {
         const img = new Image();
         const url = URL.createObjectURL(file);
@@ -57,7 +43,7 @@ Object.assign(window.CanvasStrip, {
         failed++;
       }
     }
-    if (replaceChapter && pages.length) {
+    if (replaceChapter && (pages.length || !files.length)) {
       const revision = this.projectRevision;
       await this.backupProject();
       if (revision !== this.projectRevision || this.dragState) throw new Error('Розділ змінився під час резервного копіювання. Спробуйте ще раз.');
@@ -69,6 +55,10 @@ Object.assign(window.CanvasStrip, {
       this.cancelBrushStroke?.();
       this.dragState = null;
       this.snapGuideX = null;
+      document.getElementById('project-name').value = '';
+      document.getElementById('manual-trans-input').value = '';
+      document.getElementById('floating-hint').style.display = '';
+      this.setTool('pointer');
       AppState.camera.x = 150;
       AppState.camera.y = 28;
       AppState.peekOriginal = false;
@@ -77,6 +67,7 @@ Object.assign(window.CanvasStrip, {
       AppState.translations = []; AppState.activeTransIndex = -1;
       AppState.undoStack = []; AppState.redoStack = [];
       this.syncUIFromSelection(); this.renderTranslationList();
+      this.markProjectChanged();
     }
     if (insertAtCurrentPosition && AppState.pages.length) {
       const current = AppState.getPageAtGlobalY(this.screenToWorld(0, this.canvas.clientHeight / 2).y);
@@ -95,43 +86,16 @@ Object.assign(window.CanvasStrip, {
   async loadOrigFiles(files) {
     const pages = [...AppState.pages];
     const {images, errors} = await this.expandScanFiles(files);
-    const stem = name => name.replace(/\.[^.]+$/, '').normalize('NFC').toLowerCase();
-    const available = new Set(pages);
-    const pairs = [];
-    const unmatched = [];
-    for (const file of images) {
-      const page = [...available].find(p => stem(p.name) === stem(file.name));
-      if (page) {
-        pairs.push([page, file]);
-        available.delete(page);
-      } else unmatched.push(file);
+    const pairs = await this.pairOriginals(pages,images,errors);
+    for (const [page,file] of pairs) {
+      if (!AppState.pages.includes(page)) break;
+      this.clearPageImage(page,'origImg');
+      page.origBlob = file;
     }
-    if (images.length === pages.length) {
-      [...available].forEach((page, i) => pairs.push([page, unmatched[i]]));
-      unmatched.length = 0;
-    }
-    if (unmatched.length) errors.push(`Без відповідного кліну: ${unmatched.map(file => file.name).join(', ')}.`);
-
-    for (const [page, file] of pairs) {
-      try {
-        const img = new Image();
-        const url = URL.createObjectURL(file);
-        try {
-          img.src = url;
-          await img.decode();
-        } finally {
-          img.src = '';
-          URL.revokeObjectURL(url);
-        }
-        if (!AppState.pages.includes(page)) break;
-        this.clearPageImage(page, 'origImg');
-        page.origBlob = file;
-        this.invalidateScanLayer();
-        this.markProjectChanged();
-        this.requestRender();
-      } catch {
-        errors.push(`Не вдалося завантажити ${file.name}.`);
-      }
+    if (pairs.length) {
+      this.invalidateScanLayer();
+      this.markProjectChanged();
+      this.requestRender();
     }
     if (errors.length) await AppDialogs.alert(errors.join('\n'));
   },
@@ -157,10 +121,12 @@ Object.assign(window.CanvasStrip, {
 
     const matchedPreset = AppState.presets.find(p => (p.autoTypes || (p.autoType && p.autoType !== 'none' ? [p.autoType] : [])).includes(entry.type));
     item.rawText = entry.text;
+    item.textOffsetX = item.textOffsetY = 0;
+    item.lines = [];
     delete item.textFormats;
     item.manualTextLayout = false;
     if (matchedPreset) this.applyPresetObject(matchedPreset, true);
-    if (!matchedPreset || (item.type !== 'bubble' && !item.fixedFontSize)) AppState.autoFitItemText(item);
+    if (!matchedPreset || !item.lines.length || (item.type !== 'bubble' && !item.fixedFontSize)) AppState.autoFitItemText(item);
 
     AppState.activeTransIndex = item.lines?.some(line => line.trim()) ? AppState.findNextInsertableIndex(index) : index;
     this.markProjectChanged();
@@ -258,13 +224,14 @@ Object.assign(window.CanvasStrip, {
     AppState.recents.forEach(r => {
       const sw = document.createElement('div');
       sw.className = 'swatch';
-      sw.style.background = r.useGradient ? `linear-gradient(180deg, ${r.fill}, ${r.grad2})` : r.fill;
+      sw.style.background = r.useGradient ? `linear-gradient(${(r.gradientAngle??90)+90}deg, ${r.fill}, ${r.grad2})` : r.fill;
       if (r.strokeWidth > 0) sw.style.border = `2px solid ${r.stroke}`;
       if (r.glowBlur > 0) sw.style.boxShadow = `0 0 6px ${r.glowColor}`;
       sw.title = 'Клік — застосувати збережений колір/градієнт';
       sw.addEventListener('click', () => {
         document.getElementById('prop-fill-color').value = r.fill;
         AppState.useGradient = !!r.useGradient;
+        document.getElementById('gradient-angle').value = r.gradientAngle ?? 90;
         if (r.grad2) document.getElementById('prop-grad-color2').value = r.grad2;
         document.getElementById('prop-stroke-width').value = r.strokeWidth || 0;
         document.getElementById('prop-stroke-color').value = r.stroke || '#ffffff';
@@ -367,6 +334,7 @@ Object.assign(window.CanvasStrip, {
       padding.value = Number.isFinite(p.padding) ? Math.max(0, p.padding) : 14;
     }
     document.getElementById('prop-fill-color').value = p.fill || '#000000';
+    document.getElementById('gradient-angle').value = p.gradientAngle ?? 90;
     document.getElementById('prop-grad-color2').value = p.grad2 || '#ffffff';
     document.getElementById('prop-stroke-width').value = p.strokeWidth || 0;
     document.getElementById('prop-stroke-relative').checked = !!p.strokeRelative;

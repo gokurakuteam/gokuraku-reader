@@ -94,12 +94,14 @@ Object.assign(window.CanvasStrip, {
     AppState.linkBubbles(item, siblings);
   },
 
-  detectBubbleAt(world) {
+  async detectBubbleAt(world) {
     const page = AppState.getPageAtPoint(world.x, world.y);
     if (!page) return;
-    const index = AppState.pages.indexOf(page);
-    const neighbors = AppState.pages.slice(Math.max(0, index - 1), index + 2).filter(scan => scan !== page);
-    const found = BubbleDetector.detect(page, world.x - (page.xOffset || 0), world.y - page.yOffset, neighbors);
+    const request = this.latestDetection = {};
+    let found;
+    try { found = await this.analyze(page,world.x-(page.xOffset||0),world.y-page.yOffset); }
+    catch(error) {return this.activity(error.message,true);}
+    if (this.latestDetection!==request || !AppState.pages.includes(page)) return;
     if (found) {
       const existing = AppState.items.find(item => {
         if (!item.detected) return false;
@@ -138,7 +140,7 @@ Object.assign(window.CanvasStrip, {
       };
       this.updateBrushCursor = () => {
         const point = this.brushCursorPoint;
-        if (!point || AppState.activeTool !== 'brush' || AppState.showingOriginal || this.spacePressed) {
+        if (!point || (AppState.activeTool==='mask' && document.getElementById('mask-mode').value==='wand') || !['brush','mask'].includes(AppState.activeTool) || AppState.showingOriginal || this.spacePressed) {
           brushCursor.hidden = true;
           return;
         }
@@ -162,7 +164,7 @@ Object.assign(window.CanvasStrip, {
     }
 
     this.canvas.addEventListener('dblclick', (e) => {
-      if (AppState.showingOriginal || AppState.activeTool === 'brush' || e.altKey) return;
+      if (AppState.showingOriginal || ['brush','mask'].includes(AppState.activeTool) || e.altKey) return;
       const rect = this.canvas.getBoundingClientRect();
       const world = this.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
       const hit = this.hitTest(world.x, world.y, false);
@@ -232,9 +234,11 @@ Object.assign(window.CanvasStrip, {
       const dx = e.deltaX * unit;
       const dy = e.deltaY * unit;
 
-      // Pixel-sized wheel events are typically emitted by a touchpad. Browsers
-      // do not expose the originating device, so this is only a heuristic.
-      const smooth = e.deltaMode === 0 && (e.ctrlKey || e.metaKey || (Math.abs(dx) < 50 && Math.abs(dy) < 50));
+      if (this.wheelMotion?.reset) {
+        cancelAnimationFrame(this.wheelMotion.frame);
+        this.wheelMotion = null;
+      }
+      const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (smooth) {
         const motion = this.wheelMotion || (this.wheelMotion = { x: 0, y: 0, zoom: 0, frame: 0 });
         if (e.ctrlKey || e.metaKey) {
@@ -313,7 +317,7 @@ Object.assign(window.CanvasStrip, {
 
       const tool = AppState.activeTool;
 
-      if (tool === 'brush') return;
+      if (tool === 'brush' || tool === 'mask') return;
 
       if (tool === 'eyedropper') {
         this.pickColorFromCanvas(sx, sy);
@@ -377,7 +381,9 @@ Object.assign(window.CanvasStrip, {
         AppState.saveSnapshot();
         const g = this.getItemGlobalRect(hit.item);
 
-        if (hit.handle === 'rotate') {
+        if (e.ctrlKey && hit.item.type !== 'png') {
+          this.dragState = {mode:'skew', item:hit.item, startSX:sx, startSY:sy, initial:{...hit.item.effects}};
+        } else if (hit.handle === 'rotate') {
           this.dragState = { mode: 'rotate', item: hit.item, cx: g.cx, cy: g.cy };
         } else if (hit.handle === 'body') {
           this.dragState = {
@@ -419,7 +425,15 @@ Object.assign(window.CanvasStrip, {
       const world = this.screenToWorld(sx, sy);
       const st = this.dragState;
 
-      if (st.mode === 'pan') {
+      if (st.mode === 'skew') {
+        const dx=sx-st.startSX,dy=sy-st.startSY;
+        if(!st.axis && Math.hypot(dx,dy)<3) return;
+        st.axis ||= Math.abs(dx)>=Math.abs(dy)?'skew':'skewY';
+        const delta=st.axis==='skew'?dx:dy;
+        const angle=(st.initial[st.axis]||0)+Math.round(delta/3);
+        st.item.effects={...st.initial,[st.axis]:Math.max(-60,Math.min(60,angle))};
+        this.syncEffects();
+      } else if (st.mode === 'pan') {
         AppState.camera.x = st.camX + (sx - st.startSX);
         AppState.camera.y = st.camY + (sy - st.startSY);
       } else if (st.mode === 'draw') {
@@ -533,7 +547,7 @@ Object.assign(window.CanvasStrip, {
         AppState.autoFitItemText(st.item);
         this.syncUIFromSelection();
       }
-      if (['move', 'rotate', 'resize'].includes(st.mode) || (st.mode === 'draw' && st.item)) {
+      if (['move', 'rotate', 'resize','skew'].includes(st.mode) || (st.mode === 'draw' && st.item)) {
         this.markProjectChanged?.();
       }
 

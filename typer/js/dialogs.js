@@ -47,6 +47,7 @@
         [...new Set([preset.font || 'Arial', ...AppState.fonts])].forEach(name => { const opt = document.createElement('option'); opt.value = name; opt.textContent = name + " — АбвгҐґ"; opt.style.fontFamily = name; font.append(opt); }); font.value = preset.font || 'Arial'; fontLabel.append(font); form.append(fontLabel);
         add('Колір тексту', 'fill', 'color', preset.fill || '#000000');
         add('Градієнт', 'useGrad', 'checkbox', preset.useGrad);
+        add('Кут градієнта, °','gradientAngle','number',preset.gradientAngle ?? 90,{min:-360,max:360});
         add('Другий колір', 'grad2', 'color', preset.grad2 || '#ffffff');
         add('Автоматичний відступ', 'autoPadding', 'checkbox', preset.autoPadding !== false);
         add('Відступ від країв, px', 'padding', 'number', preset.padding ?? 14, {min:0,max:150,step:1});

@@ -1,5 +1,22 @@
 (() => {
   const workspace = document.querySelector('.workspace');
+  const panelButtons = document.querySelectorAll('.panel-switches button');
+  function showPanel(id) {
+    workspace.dataset.panel = id;
+    for (const button of panelButtons) {
+      button.setAttribute('aria-expanded', button.getAttribute('aria-controls') === id);
+    }
+  }
+  for (const button of panelButtons) {
+    button.addEventListener('click', () => {
+      const id = button.getAttribute('aria-controls');
+      showPanel(workspace.dataset.panel === id ? '' : id);
+    });
+  }
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && workspace.dataset.panel) showPanel('');
+  });
+
   const widths = { left: 300, right: 310 };
   try { Object.assign(widths, JSON.parse(localStorage.getItem('panel-widths') || '{}')); } catch (_) {}
   function setWidth(side, value) {

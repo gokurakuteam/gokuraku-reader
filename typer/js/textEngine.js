@@ -122,7 +122,7 @@ window.TextEngine = {
     let x = 0;
     let y = 0;
     contour.rows.forEach(([left, right], index) => {
-      const area = (right - left) ** 2;
+      const area = right - left;
       weight += area;
       x += area * (left + right) / 2;
       y += area * (index + 0.5) * contour.step;
@@ -233,7 +233,9 @@ window.TextEngine = {
     const { words, positions, breaks, paragraphs, plain } = prepared;
     const lh = size * Math.max(1.1, item.style.lineHeight || 1.2);
     const extra = this.inkMargin(item, size);
-    const measure = new Map();
+    const bySize=prepared.measures ||= new Map();
+    if(!bySize.has(size)) bySize.set(size,new Map());
+    const measure=bySize.get(size);
     const formatted = item.textFormats?.some(Boolean);
     const metrics = (text, start = 0) => {
       const key = formatted ? start + ':' + text : text;
@@ -256,6 +258,11 @@ window.TextEngine = {
     const center = this.contourCenter(item);
     const widthAt = (top, bottom) => this.capacity(item, top, bottom, pad, center.x);
     const totalWidth = ctx.measureText(this.displayText(item, plain)).width;
+    // A row break can remove at most one space. Skip line counts whose
+    // combined contour widths cannot hold even the unbroken advances.
+    const space=ctx.measureText(' ').width;
+    // Delay measuring words until the contour admits a feasible line count.
+    let remaining;
     let best=null;
     const maxLines = Math.min(words.length - paragraphs + breaks.filter(offsets => offsets.length).length,
       Math.floor((item.h - 2 * pad) / lh), 40);
@@ -263,7 +270,18 @@ window.TextEngine = {
       const profile=Array.from({length:n},(_,i)=>n===1?1:n===2?(i===0?1:.72):
         .48+.52*Math.sqrt(Math.max(0,1-((i/(n-1)-.32)/.68)**2)));
       const baselines = profile.map((_, row) => center.y + (row - (n - 1) / 2) * lh);
-      const bandWidths = item.contour && baselines.map(y => widthAt(y - size * .55, y + size * .55));
+      const caps=baselines.map(y=>widthAt(y-size*.55-extra,y+size*.55+extra));
+      if(caps.some(width=>width<=0)) continue;
+      if(!formatted && totalWidth-(n-1)*space > caps.reduce((sum,c)=>sum+c,0)+n) continue;
+      if (!formatted && !remaining) {
+        remaining=new Float32Array(words.length+1);
+        for(let j=words.length-1;j>=0;j--) {
+          remaining[j]=remaining[j+1]+(words[j]==='\n'?0:ctx.measureText(this.displayText(item,words[j])).width);
+        }
+      }
+      const available=new Float32Array(n+1);
+      for(let j=n-1;j>=0;j--) available[j]=available[j+1]+caps[j];
+      const bandWidths = item.contour && caps;
       const widest = bandWidths ? Math.max(...bandWidths) : 0;
       if (widest) profile.forEach((shape, row) => {
         profile[row] = .35 * shape + .65 * bandWidths[row] / widest;
@@ -274,11 +292,13 @@ window.TextEngine = {
       const visit=(wi,offset,row)=>{
         if(row===n) return wi===words.length?{cost:0,lines:[],widths:[]}:null;
         if(wi>=words.length) return null;
+        if(!formatted && remaining[wi+(offset?1:0)]>available[row]+n) return null;
         const key=`${wi}:${offset}:${row}`;if(memo.has(key))return memo.get(key);
         const y = baselines[row];
         const target=unit*profile[row];
         let line='',answer=null;
         const offer=(t,next,off,penalty)=>{
+          if(row===n-1 && next!==words.length) return;
           const m = metrics(t, positions[wi] + offset);
           const bandKey = m.a + ':' + m.d;
           const widths = rowWidths[row];
@@ -303,7 +323,7 @@ window.TextEngine = {
           const next=words[j+1]==='\n'?j+2:j+1;
           // Keep short prepositions/conjunctions with the following word when possible.
           offer(line,next,0,/^(і|й|в|у|з|із|зі|до|на|не|та|а)$/i.test(word)&&next<words.length?.4:0);
-          if(metrics(line, positions[wi] + offset).w>item.w)break;
+          if(metrics(line, positions[wi] + offset).w>caps[row]+size*.2)break;
           if(next===j+2)break;
         }
         memo.set(key,answer);return answer;

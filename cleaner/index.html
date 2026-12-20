@@ -1,17 +1,50 @@
 <!doctype html>
-<html lang="uk">
+<html lang="uk" data-tool-motion="open">
 <head>
   <meta charset="utf-8">
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101b15">
-  <title>Клін — редактор сторінок</title>
+  <title>Клінер — Gokuraku</title>
+  <link rel="icon" href="../icons/icon-256.ico">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/theme.css">
+  <link rel="stylesheet" href="../css/editor.css">
   <link rel="stylesheet" href="./style.css">
-  <script defer src="./vendor/lucide.min.js"></script>
-  <script defer src="./vendor/fflate.min.js"></script>
+  <link rel="stylesheet" href="../css/tool-motion.css?v=2">
+  <script src="../js/tool-motion.js?v=2"></script>
+  <script defer src="../js/vendor/lucide.min.js"></script>
+  <script defer src="../js/editor-files.js"></script>
+  <script type="module" src="../js/editor.js?v=2"></script>
   <script defer src="./app.js"></script>
   <script defer src="./shortcuts.js"></script>
+  <script src="../js/editor-assets.js"></script>
+  <script defer src="../js/editor-colors.js"></script>
 </head>
 <body>
+  <nav class="editor-nav" data-editor="cleaner" aria-label="Редактори Gokuraku">
+    <a class="editor-brand" href="../" target="_self">Gokuraku</a>
+    <a class="editor-tools" href="../tools.html" target="_self" aria-label="Усі інструменти">
+      <i data-lucide="wrench"></i><span>Інструменти</span>
+    </a>
+    <div class="editor-switch">
+      <span aria-current="page"><i data-lucide="paintbrush"></i>Клінер</span>
+      <a href="../typer/" target="_self"><i data-lucide="type"></i>Тайпер</a>
+    </div>
+
+  </nav>
+  <div popover id="project" class="floating-panel">
+    <label>Назва проєкту<input id="chapter" maxlength="100" placeholder="klin"></label>
+    <button id="import-project" class="button tonal">Додати ZIP або сторінки</button>
+    <button id="save-project" class="button tonal">Завантажити клін у ZIP</button>
+    <button id="typer-file" class="button tonal">Завантажити проєкт .typer</button>
+    <button id="transfer" class="button primary">Клін + оригінали у тайпер →</button>
+  </div>
+  <div popover id="quick" class="floating-panel">
+    <label>Розмір <output id="diameter"></output><input id="quick-size" type="range" min="2" max="240"></label>
+    <label>Колір <input type="color" id="quick-color"></label>
+    <div><button class="button tonal" id="paint-now">Пензель</button> <button class="button tonal" id="mask-now">ШІ-маска</button></div>
+  </div>
   <main class="workspace">
     <section id="stage" class="stage" aria-label="Робоче полотно">
       <div id="viewport" class="viewport" tabindex="0" aria-label="Полотно сторінки" hidden>
@@ -20,15 +53,11 @@
           <div id="cursor" class="brush-cursor" hidden></div>
         </div></div>
       </div>
-      <div id="empty" class="empty">
-        <div class="empty-art" aria-hidden="true">
-          <div class="art-back"></div>
-          <div class="art-paper"><div class="art-frame"><span class="bubble bubble-first"></span><span class="bubble bubble-second"></span></div><div class="art-panels"><span></span><span></span></div></div>
-          <span class="art-spark"><i data-lucide="sparkles"></i></span>
-        </div>
+      <div id="empty" class="editor-empty">
+        <div class="empty-art" aria-hidden="true"></div>
         <h2>Додай сторінки</h2>
         <p>Перетягни зображення або ZIP</p>
-        <button id="pick" class="button primary"><i data-lucide="folder-open"></i> Обрати файли</button>
+        <button id="pick" class="button primary editor-pick"><i data-lucide="folder-open"></i> Обрати файли</button>
       </div>
       <div class="dock" role="group" aria-label="Дії редактора">
         <div class="dock-group">
@@ -38,7 +67,7 @@
             <button id="undo" class="icon" title="Скасувати (Ctrl+Z)" aria-label="Скасувати" disabled><i data-lucide="undo-2"></i></button>
             <button id="redo" class="icon" title="Повторити (Ctrl+Shift+Z)" aria-label="Повторити" disabled><i data-lucide="redo-2"></i></button>
           </div>
-          <button id="export" class="icon primary" aria-label="Експорт ZIP" title="Експорт ZIP" disabled><i data-lucide="download"></i></button>
+          <button id="export" popovertarget="project" class="icon primary" aria-label="Проєкт" title="Проєкт"><i data-lucide="folder"></i></button>
         </div>
         <div class="dock-group draw-tools" role="group" aria-label="Інструменти">
           <button class="tool" data-tool="pan" title="Рука (V)" aria-label="Рука" aria-pressed="false"><i data-lucide="hand"></i></button>
@@ -70,6 +99,14 @@
           <button id="prev" class="icon" title="Попередня (←)" aria-label="Попередня сторінка" disabled><i data-lucide="chevron-left"></i></button>
           <span id="position" aria-live="polite">0 / 0</span>
           <button id="next" class="icon" title="Наступна (→)" aria-label="Наступна сторінка" disabled><i data-lucide="chevron-right"></i></button>
+        </div>
+        <button id="merge" class="button tonal" popovertarget="merge-options"><i data-lucide="combine"></i>Склеїти з наступною</button>
+        <div id="merge-options" class="floating-panel" popover>
+          <strong>Куди додати наступну сторінку?</strong>
+          <button class="button tonal" data-join="down">↓ Вниз</button>
+          <button class="button tonal" data-join="left">← Ліворуч</button>
+          <button class="button tonal" data-join="right">Праворуч →</button>
+          <small>Склеяться клін і оригінал. Історія мазків цих двох сторінок скинеться.</small>
         </div>
         <ol id="pages" class="page-list"></ol>
         <div id="no-pages" class="no-pages"><i data-lucide="files"></i><span>Поки порожньо</span></div>

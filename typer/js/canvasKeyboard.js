@@ -33,6 +33,9 @@ Object.assign(window.CanvasStrip, {
     menu.style.left = `${x}px`;
     menu.style.top = `${y}px`;
     menu.hidden = false;
+    menu.querySelector('[data-action=effects]').hidden = AppState.getSelectedItem()?.type === 'png';
+    menu.style.left = Math.max(0,Math.min(x,innerWidth-menu.offsetWidth-6)) + 'px';
+    menu.style.top = Math.max(0,Math.min(y,innerHeight-menu.offsetHeight-6)) + 'px';
   },
 
   hideContextMenu() {
@@ -42,6 +45,7 @@ Object.assign(window.CanvasStrip, {
   handleContextAction(action) {
     const item = AppState.getSelectedItem();
     if (!item) return;
+    if (action === 'effects') return this.editEffects(item);
     AppState.saveSnapshot();
 
     if (action === 'autofit') {
@@ -142,6 +146,10 @@ Object.assign(window.CanvasStrip, {
         return;
       }
 
+      if (e.code==='Escape' && ['mask','brush'].includes(AppState.activeTool) && !this.dragState) {
+        this.setTool('pointer');
+        return;
+      }
       if (inInput) return;
 
       const delta = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.code];

@@ -1,12 +1,14 @@
 <div class="tabs">
     <button class="tab-link active" data-tab="bookmarks"><i data-lucide="bookmark" class="tab-icon" style="margin-right:8px;"></i> Збережене</button>
     <button class="tab-link" data-tab="history"><i data-lucide="history" class="tab-icon" style="margin-right:8px;"></i> Історія</button>
-    <button class="tab-link icon-tab-link" data-tab="clicker" title="Налаштування та Клікер">
+    <button class="tab-link" data-tab="studio" aria-label="Клікер" title="Клікер"><i data-lucide="mouse-pointer-2" class="tab-icon"></i><span>Клікер</span></button>
+    <button class="tab-link icon-tab-link" data-tab="clicker" aria-label="Налаштування" title="Налаштування">
         <i data-lucide="settings" class="tab-icon"></i>
     </button>
 </div>
 
 <div id="bookmarks" class="tab-content active">
+    <a class="button" href="./offline.html">Офлайн-бібліотека</a>
     <div id="bookmarks-container">
         <div class="category-tabs-header">
             <div class="category-tabs"></div>
@@ -23,7 +25,6 @@
     <div class="history-header">
         <div class="history-title-wrap">
             <h2 class="history-section-title">ІСТОРІЯ ЧИТАННЯ</h2>
-            <span class="history-count-badge" id="history-count-badge" style="display: none;">0</span>
         </div>
         <button id="clear-history-btn" class="history-clear-btn" style="display: none;" title="Очистити всю історію">
             <i data-lucide="trash-2"></i>
@@ -45,75 +46,81 @@
 </div>
 
 <div id="clicker" class="tab-content">
-    <div class="cabinet-tools-card backup-card">
-        <div class="cabinet-tools-info"><h3>Резервна копія</h3><p>Збережіть закладки, історію, налаштування та прогрес, щоб перенести їх на інший пристрій.</p></div>
-        <button class="button button-primary" id="backup-export" type="button">Зберегти копію</button>
-        <button class="button" id="backup-import" type="button">Відновити з копії</button>
-        <input id="backup-file" type="file" accept="application/json,.json" hidden>
-        <p id="backup-message" role="status"></p>
-    </div>
-    <!-- Перемикач Теми -->
-    <div class="theme-mode-container">
-        <h3>Режим відображення</h3>
-        <div class="theme-switcher">
-            <input type="radio" id="theme-light" name="theme-mode" value="light">
-            <label for="theme-light"><i data-lucide="sun"></i>Світла</label>
-            <input type="radio" id="theme-system" name="theme-mode" value="system">
-            <label for="theme-system"><i data-lucide="monitor"></i>Системна</label>
-            <input type="radio" id="theme-dark" name="theme-mode" value="dark">
-            <label for="theme-dark"><i data-lucide="moon"></i>Темна</label>
-            <div class="slider-bg"></div>
-        </div>
-    </div>
-
-    <!-- Банер Інструментів Манґи -->
-    <div class="cabinet-tools-card">
-        <div class="cabinet-tools-left">
-            <div class="cabinet-tools-icon">
-                <i data-lucide="wrench"></i>
+    <h2 class="settings-title">Налаштування</h2>
+    <div class="settings-list">
+        <section class="settings-row">
+            <i data-lucide="palette"></i>
+            <div>
+                <h3 id="mode-title">Тема сайту</h3>
+                <p>Системна тема змінюється разом із темою пристрою.</p>
             </div>
-            <div class="cabinet-tools-info">
-                <h4>Інструменти манґи</h4>
-                <p>Склеювач довгих смуг та стискач сканів (WebP, AVIF, JPG)</p>
+            <div class="theme-switcher" role="radiogroup" aria-labelledby="mode-title">
+                <input type="radio" id="theme-light" name="theme-mode" value="light">
+                <label for="theme-light"><i data-lucide="sun"></i>Світла</label>
+                <input type="radio" id="theme-system" name="theme-mode" value="system">
+                <label for="theme-system"><i data-lucide="monitor"></i>Системна</label>
+                <input type="radio" id="theme-dark" name="theme-mode" value="dark">
+                <label for="theme-dark"><i data-lucide="moon"></i>Темна</label>
             </div>
-        </div>
-        <a href="tools.html" class="button button-primary cabinet-tools-btn">
-            <span>Відкрити</span>
-            <i data-lucide="arrow-right" style="width: 16px; height: 16px; margin-left: 6px;"></i>
-        </a>
+        </section>
+        <section class="settings-row">
+            <i data-lucide="snowflake"></i>
+            <div>
+                <h3 id="snow-title">Новорічний режим</h3>
+                <p id="snow-description">В автоматичному режимі сніг падає й прикрашає панелі у грудні та січні.</p>
+            </div>
+            <div class="theme-switcher" role="radiogroup" aria-labelledby="snow-title" aria-describedby="snow-description">
+                <input type="radio" id="snow-auto" name="snow-mode" value="auto">
+                <label for="snow-auto"><i data-lucide="calendar"></i>Авто</label>
+                <input type="radio" id="snow-on" name="snow-mode" value="on">
+                <label for="snow-on"><i data-lucide="snowflake"></i>Увімк.</label>
+                <input type="radio" id="snow-off" name="snow-mode" value="off">
+                <label for="snow-off"><i data-lucide="circle-off"></i>Вимк.</label>
+            </div>
+        </section>
+        <section class="settings-row backup-card">
+            <i data-lucide="database"></i>
+            <div>
+                <h3>Резервна копія</h3>
+                <p>Збережіть закладки, історію, налаштування й прогрес у файлі JSON або відновіть їх із файлу.</p>
+            </div>
+            <div class="backup-actions">
+                <button class="button button-primary" id="backup-export" type="button"><i data-lucide="download"></i>Зберегти копію</button>
+                <button class="button" id="backup-import" type="button"><i data-lucide="upload"></i>Відновити з копії</button>
+                <input id="backup-file" type="file" accept="application/json,.json" hidden>
+            </div>
+            <p id="backup-message" role="status"></p>
+        </section>
     </div>
 
-    <hr class="cabinet-separator">
-
-    <div class="clicker-game-container">
-        <div class="score-board">
-            <span id="clicker-score">0</span> 🪙
-        </div>
-        
-        <div class="clicker-area">
-            <div class="clicker-bg-glow"></div>
-            <img id="active-chibik" src="" alt="Chibik" class="chibik-image">
-        </div>
-        <h3 id="active-char-name" style="text-align: center; margin-top: 0.5rem;">Персонаж</h3>
-
-        <!-- Секції Магазину -->
-        <div class="shop-container">
-            <!-- 1. Теми (Акцентні кольори) -->
-            <h3 class="shop-section-title">Теми</h3>
-            <div id="themes-list" class="shop-items-grid"></div>
-
-            <hr class="cabinet-separator" style="margin: 1.5rem 0;">
-
-            <!-- 2. Персонажі та Скіни -->
-            <div class="character-shop-wrapper">
-                <h3 class="shop-section-title">Вибір Персонажа</h3>
-                <div id="characters-list" class="shop-items-row"></div>
-
-                <div class="skins-panel">
-                    <h3 class="shop-section-title" style="margin-top: 1.5rem;">Скіни</h3>
-                    <div id="skins-list" class="shop-items-row"></div>
+</div>
+<div id="studio" class="tab-content">
+    <div class="ink-game">
+        <section class="ink-stage">
+            <div class="ink-sky">
+                <div class="ink-caption"><b id="edition"></b><span id="combo">×1</span></div>
+                <div class="ink-balance"><span aria-hidden="true"><i data-lucide="coins"></i></span> <span id="clicker-score">0</span></div>
+                <div id="income"></div>
+                <div class="game-field">
+                    <button class="ink-tap" type="button" aria-label="Друкувати манґу"></button>
+                    <span class="ink-delay"></span>
                 </div>
+                <div class="book-info"><img alt=""><b id="book-title"></b></div>
             </div>
-        </div>
+            <div class="ink-order">
+                <span id="quest-count"></span>
+                <progress id="quest-progress" aria-label="Заповнення сторінки"></progress>
+                <div id="ink-note" role="status"></div>
+            </div>
+        </section>
+        <section class="ink-store" aria-label="Магазин">
+            <div class="ink-tabs">
+                <button data-panel="press">Друкарня</button>
+                <button data-panel="themes">Кольори</button>
+                <button data-panel="legacy">Переродження</button>
+                <button data-panel="lottery">Рулетка</button>
+            </div>
+            <div id="ink-stock"></div>
+        </section>
     </div>
 </div>

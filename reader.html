@@ -12,7 +12,7 @@
     </div>
 
     <div class="reader-alert">
-        <div class="alert-icon">⚠️</div>
+        <div class="alert-icon"><i data-lucide="heart" aria-hidden="true"></i></div>
         <div class="alert-text">
             <strong>Важливо:</strong> Цей переклад створений для ознайомлення. Будь ласка, не поширюйте його та не викладайте без дозволу. І якщо можете, то краще підтримайте автора!
         </div>
@@ -40,14 +40,14 @@
         </a>
     </div>
     <section class="comments-section" style="margin-top: 2rem;">
-        <div id="giscus-container"></div> <!-- І ТУТ ТАКОЖ -->  
+        <div id="discussion"></div> <!-- І ТУТ ТАКОЖ -->
     </section>
 
     <!-- Settings Modal -->
-    <div id="reader-settings-modal" class="modal">
+    <dialog id="reader-settings-modal" class="modal" aria-labelledby="reader-settings-title">
         <div class="modal-content settings-modal-content">
             <button type="button" class="close-modal" id="close-settings-modal" aria-label="Закрити">&times;</button>
-            <h2>Налаштування читалки</h2>
+            <h2 id="reader-settings-title">Налаштування читалки</h2>
             
             <div class="settings-tabs">
                 <button class="settings-tab-btn active" data-tab="manga-settings">Манґа / Манхва</button>
@@ -56,76 +56,75 @@
 
             <div class="settings-tab-content active" id="manga-settings">
                 <div class="setting-group">
-                    <label>Режим читання:</label>
-                    <div class="segmented-control" id="setting-reading-mode">
-                        <button class="segment-btn" data-value="vertical">Вертикальний (Манхва)</button>
-                        <button class="segment-btn" data-value="horizontal-ltr">Горизонтальний (Зліва направо)</button>
-                        <button class="segment-btn" data-value="horizontal-rtl">Горизонтальний (Справа наліво)</button>
+                    <span id="reading-mode-label">Напрямок читання</span>
+                    <div class="segmented-control" id="setting-reading-mode" role="group" aria-labelledby="reading-mode-label">
+                        <button class="segment-btn" data-value="vertical"><i data-lucide="arrow-down" aria-hidden="true"></i>Згори вниз</button>
+                        <button class="segment-btn" data-value="horizontal-ltr"><i data-lucide="arrow-right" aria-hidden="true"></i>Зліва направо</button>
+                        <button class="segment-btn" data-value="horizontal-rtl"><i data-lucide="arrow-left" aria-hidden="true"></i>Справа наліво</button>
                     </div>
                 </div>
                 <div class="setting-group">
-                    <label>Масштабування:</label>
-                    <div class="segmented-control" id="setting-image-fit">
-                        <button class="segment-btn" data-value="width">По ширині</button>
-                        <button class="segment-btn" data-value="height">По висоті</button>
-                        <button class="segment-btn" data-value="original">Оригінал</button>
+                    <span id="image-fit-label">Масштаб</span>
+                    <div class="segmented-control" id="setting-image-fit" role="group" aria-labelledby="image-fit-label">
+                        <button class="segment-btn" data-value="width"><i data-lucide="move-horizontal" aria-hidden="true"></i>За шириною</button>
+                        <button class="segment-btn" data-value="height"><i data-lucide="move-vertical" aria-hidden="true"></i>За висотою</button>
+                        <button class="segment-btn" data-value="original"><i data-lucide="maximize" aria-hidden="true"></i>Оригінал</button>
                     </div>
                 </div>
                 <div class="setting-group">
-                    <label>Передзавантаження зображень:</label>
-                    <div class="segmented-control" id="setting-preload-images">
-                        <button class="segment-btn" data-value="0">Вимкнено</button>
-                        <button class="segment-btn" data-value="1">1 сторінка</button>
-                        <button class="segment-btn" data-value="3">3 сторінки</button>
-                        <button class="segment-btn" data-value="5">5 сторінок</button>
+                    <span id="preload-images-label">Передзавантаження сторінок</span>
+                    <div class="segmented-control" id="setting-preload-images" role="group" aria-labelledby="preload-images-label">
+                        <button class="segment-btn" data-value="0">Ні</button>
+                        <button class="segment-btn" data-value="1">1</button>
+                        <button class="segment-btn" data-value="3">3</button>
+                        <button class="segment-btn" data-value="5">5</button>
                     </div>
                 </div>
                 <div class="setting-group">
-                    <label>Яскравість зображень (<span id="brightness-val">100</span>%):</label>
+                    <label for="setting-brightness"><i data-lucide="sun" aria-hidden="true"></i>Яскравість <span><span id="brightness-val">100</span>%</span></label>
                     <input type="range" id="setting-brightness" min="20" max="100" value="100" step="5">
                 </div>
-                <div class="setting-group" style="display: none;">
-                    <label>
-                        <input type="checkbox" id="setting-tap-scroll"> 
-                        Перемикання сторінок дотиком (tap)
+                <div class="setting-group">
+                    <label for="setting-contrast"><i data-lucide="contrast" aria-hidden="true"></i>Контраст <span><span id="contrast-val">100</span>%</span></label>
+                    <input type="range" id="setting-contrast" min="70" max="140" value="100" step="5">
+                </div>
+                <div class="setting-group desktop-width">
+                    <label for="setting-reader-width">Ширина сторінки <span><span id="reader-width-val">960</span> пкс</span></label>
+                    <input type="range" id="setting-reader-width" min="480" max="1120" value="960" step="40">
+                </div>
+                <div class="setting-group vertical-gap">
+                    <label for="setting-page-gap">Відступ між сторінками <span><span id="page-gap-val">0</span> пкс</span></label>
+                    <input type="range" id="setting-page-gap" min="0" max="32" value="0" step="4">
+                </div>
+                <div class="setting-group horizontal-tap">
+                    <label for="setting-tap-scroll">Гортати натисканням на краї
+                        <input type="checkbox" role="switch" id="setting-tap-scroll">
                     </label>
                 </div>
             </div>
 
             <div class="settings-tab-content" id="novel-settings">
-                <div class="setting-group">
-                    <label>Розмір шрифту:</label>
-                    <div class="font-size-controls">
-                        <button id="btn-font-decrease" class="button">А-</button>
-                        <span id="novel-font-val">1.1rem</span>
-                        <button id="btn-font-increase" class="button">А+</button>
-                    </div>
+                <div class="novel-preview" aria-label="Зразок тексту">
+                    <span aria-hidden="true">✦</span>
+                    <p>Над містом поволі сходив місяць. У вікні навпроти ще горіло світло.</p>
                 </div>
-                <div class="setting-group">
-                    <label>Міжрядковий інтервал:</label>
-                    <div class="line-height-controls">
-                        <button id="btn-line-decrease" class="button">-</button>
-                        <span id="novel-line-val">1.6</span>
-                        <button id="btn-line-increase" class="button">+</button>
+                <div class="novel-options">
+                    <div class="segmented-control" id="setting-novel-theme" role="group" aria-label="Тема читання">
+                        <button class="segment-btn" data-value="dark"><i data-lucide="moon"></i>Темна</button>
+                        <button class="segment-btn" data-value="light"><i data-lucide="sun"></i>Світла</button>
+                        <button class="segment-btn" data-value="sepia"><i data-lucide="book-open"></i>Сепія</button>
                     </div>
-                </div>
-                <div class="setting-group">
-                    <label>Шрифт:</label>
-                    <div class="segmented-control" id="setting-novel-font">
-                        <button class="segment-btn" data-value="sans-serif">Без зарубок (Sans-serif)</button>
-                        <button class="segment-btn" data-value="serif">З зарубками (Serif)</button>
+                    <div class="segmented-control" id="setting-novel-font" role="group" aria-label="Шрифт">
+                        <button class="segment-btn" data-value="sans-serif"><span aria-hidden="true">Аа</span>Без зарубок</button>
+                        <button class="segment-btn" data-value="serif"><span aria-hidden="true">Аа</span>Із зарубками</button>
                     </div>
-                </div>
-                <div class="setting-group">
-                    <label>Тема:</label>
-                    <div class="segmented-control" id="setting-novel-theme">
-                        <button class="segment-btn" data-value="dark">Темна</button>
-                        <button class="segment-btn" data-value="light">Світла</button>
-                        <button class="segment-btn" data-value="sepia">Сепія</button>
-                    </div>
+                    <label for="setting-novel-font-size">Розмір шрифту <output id="novel-font-val" for="setting-novel-font-size"></output></label>
+                    <input type="range" id="setting-novel-font-size" min="0.8" max="2.5" step="0.1">
+                    <label for="setting-novel-line">Міжрядковий інтервал <output id="novel-line-val" for="setting-novel-line"></output></label>
+                    <input type="range" id="setting-novel-line" min="1" max="2.5" step="0.1">
                 </div>
             </div>
 
         </div>
-    </div>
+    </dialog>
 </section>

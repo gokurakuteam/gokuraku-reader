@@ -1,0 +1,146 @@
+:root {
+  color-scheme: dark;
+  --bg: var(--background-dark);
+  --panel: var(--card-background);
+  --ink: var(--text-light);
+  --muted: var(--secondary-text);
+  --outline: var(--border-color);
+  --raised: color-mix(in srgb, var(--panel) 55%, var(--bg));
+  --high: color-mix(in srgb, var(--panel) 86%, var(--ink));
+  --accent: color-mix(in srgb, var(--accent-color) 58%, var(--ink));
+  --accent-tonal: color-mix(in srgb, var(--accent-color) 30%, var(--panel));
+  --on-accent: #141218;
+  --spring: var(--motion-ease-spring);
+  --ui: var(--site-font);
+  --canvas-bg: radial-gradient(circle, var(--hover-state) 1px, transparent 1px) 0 0 / 18px 18px,
+    radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--accent-color) 10%, transparent), transparent 62%),
+    var(--bg);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --on-accent: #fff;
+  --high: color-mix(in srgb, var(--panel) 92%, var(--ink));
+  --accent: color-mix(in srgb, var(--accent-color) 72%, var(--ink));
+  --accent-tonal: color-mix(in srgb, var(--accent-color) 20%, var(--panel));
+}
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--bg);
+  font: 14px var(--ui);
+}
+
+.workspace { flex: 1; min-height: 0; }
+.stage, .canvas-viewport { background: var(--canvas-bg); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.editor-nav, .editor-switch, .editor-switch > *, .editor-tools, .editor-pick {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.editor-nav {
+  flex: none;
+  min-height: 48px;
+  padding: 5px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--outline);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.editor-nav a { text-decoration: none; color: var(--muted); }
+.editor-nav a:hover { color: var(--accent); }
+.editor-nav .editor-brand {
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: -.05em;
+  color: var(--accent);
+}
+
+.editor-tools { margin-left: 12px; }
+.editor-switch {
+  margin-left: auto;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-full);
+  background: var(--bg);
+}
+
+.editor-switch > * { padding: 7px 13px; border-radius: inherit; }
+.editor-switch a:hover { background: var(--hover-state); }
+.editor-switch [aria-current] { background: var(--accent-color); color: var(--on-accent-color); box-shadow: var(--selection-shadow); }
+.editor-nav .lucide { width: 16px; height: 16px; }
+
+.editor-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 14px;
+  text-align: center;
+}
+
+.editor-empty h2 { font-size: clamp(23px, 3vw, 36px); letter-spacing: -.055em; }
+.editor-empty p { max-width: 36ch; color: var(--muted); line-height: 1.55; }
+.editor-empty .editor-pick {
+  margin-top: 10px;
+  height: 44px;
+  padding: 0 20px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: none;
+  border-radius: var(--radius-full);
+  font: 700 14px var(--ui);
+  cursor: pointer;
+  transition: border-radius .3s var(--spring), box-shadow .2s;
+}
+
+.editor-empty .editor-pick:hover { border-radius: var(--radius-m); box-shadow: 0 4px 20px var(--glow-color); }
+.empty-art {
+  --paper: color-mix(in srgb, var(--accent-color) 10%, white);
+  --print: color-mix(in srgb, var(--accent-color) 26%, white);
+  position: relative; width: 178px; height: 162px; margin-bottom: 11px;
+}
+.art-back, .art-paper { position: absolute; width: 107px; height: 132px; top: 13px; left: 35px; border-radius: var(--radius-m); }
+.art-back { transform: translate(22px, 8px) rotate(16deg); background: var(--accent-color); }
+.art-paper { transform: rotate(-12deg); background: var(--paper); padding: 11px; box-shadow: 0 12px 22px #0003; }
+.art-frame { height: 66%; position: relative; border-radius: 9px; background: repeating-linear-gradient(-43deg, #fff3 0 5px, transparent 5px 10px), var(--print); overflow: hidden; }
+.art-panels { display: grid; grid-template-columns: 1fr 1.3fr; gap: 5px; height: 31%; padding-top: 6px; }
+.art-panels span { background: var(--print); border-radius: 6px; }
+.bubble { position: absolute; width: 40px; height: 24px; background: white; border-radius: 50%; }
+.bubble::after { content: ""; position: absolute; bottom: -3px; width: 10px; height: 8px; background: inherit; transform: skew(-24deg); left: 9px; }
+.bubble-first { top: 12px; left: 9px; }
+.bubble-second { bottom: 11px; right: 7px; transform: scale(.78) rotate(-11deg); }
+.art-spark { position: absolute; bottom: 15px; right: 14px; display: grid; place-items: center; width: 49px; height: 49px; background: var(--accent); color: var(--on-accent); border-radius: 18px; transform: rotate(11deg); box-shadow: 0 6px 18px #0003; }
+.art-spark .lucide { width: 26px; height: 26px; }
+
+@media (max-width: 560px) {
+  .editor-nav { padding-inline: 8px; }
+  .editor-nav .editor-brand { font-size: 16px; }
+  .editor-tools { margin-left: 0; padding: 6px; }
+  .editor-tools span, .editor-switch .lucide { display: none; }
+  .editor-switch > * { padding-inline: 9px; }
+}
+@media (max-height: 530px) { .empty-art { display: none; } }
+
+.editor-colors {
+  position:fixed; inset:auto; margin:0; width:270px; padding:12px; max-height:94vh;
+  background:var(--panel); color:var(--ink); border:1px solid var(--outline); border-radius:17px;
+  box-shadow:0 12px 42px #0005;
+}
+.editor-colors:popover-open { display:grid; gap:12px }
+.editor-colors canvas { width:100%; border-radius:9px; touch-action:none; cursor:crosshair }
+.editor-colors input[type=range] { appearance:none; width:100%; margin:0; height:12px; border-radius:9px; background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red); accent-color:white }
+.editor-colors div,.editor-colors section { display:flex; gap:6px; align-items:center }
+.editor-colors i,.editor-colors section button { height:21px; flex:1; border-radius:6px; border:1px solid #8886; cursor:pointer }
+.editor-colors i { flex:0 0 30px; height:30px }
+.editor-colors div input { width:100px; padding:6px; font:14px monospace; background:var(--raised); color:inherit; border:1px solid var(--outline); border-radius:8px; user-select:text }
+.editor-colors div button { margin-left:auto; background:var(--accent-tonal); color:inherit; border:0; padding:8px 10px; border-radius:12px; cursor:pointer }

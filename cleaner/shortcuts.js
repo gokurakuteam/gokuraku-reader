@@ -10,7 +10,7 @@
   const primary = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta' : 'Ctrl';
   const actions = [
     ['add', 'Додати сторінки'],
-    ['export', 'Експорт ZIP'],
+    ['export', 'Проєкт'],
     ['undo', 'Скасувати', primary + '+KeyZ'],
     ['redo', 'Повторити', primary + '+Shift+KeyZ', primary + '+KeyY'],
     ['pan', 'Рука', 'KeyV'],

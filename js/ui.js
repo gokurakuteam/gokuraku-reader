@@ -1,9 +1,46 @@
-import { isChapterRead, removeChapterFromHistory, addChapterToHistory, addAllChaptersToHistory, removeAllChaptersFromHistory, getBookmarks, getMangaCategory, addBookmark, removeBookmark } from '../storage-manager.js';
+import { saveChapter } from './offline.js';
+import { getHistory, isChapterRead, removeChapterFromHistory, addChapterToHistory, addAllChaptersToHistory, removeAllChaptersFromHistory, getBookmarks, getMangaCategory, addBookmark, removeBookmark } from '../storage-manager.js';
 import { downloadChapterAsPdf } from './pdf-generator.js';
 import { downloadChapterAsEpub, downloadMultipleChaptersAsEpub } from './epub-generator.js';
 import { addCategory, deleteCategory, updateCategory } from '../storage-manager.js';
 import { getMangaById } from '../data-manager.js';
 
+
+function menuHeader(icon, title) {
+    return `<div class="library-heading">
+        <span><i data-lucide="${icon}"></i></span>
+        <h3>${title}</h3>
+        <button class="library-icon" aria-label="Закрити" data-close><i data-lucide="x"></i></button>
+    </div>`;
+}
+
+function mountMenu(overlay, categories = []) {
+    const panel = overlay.firstElementChild;
+    panel.classList.add('library-menu');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    panel.setAttribute('aria-label', panel.querySelector('h3').textContent);
+    panel.querySelectorAll('.library-category').forEach((row, i) => {
+        const { name, color } = categories[i];
+        row.dataset.categoryName = name;
+        row.querySelector('strong').textContent = name;
+        row.querySelector('.library-dot').style.backgroundColor = color;
+    });
+    panel.querySelector('[data-close]').onclick = () => overlay.remove();
+    overlay.addEventListener('keydown', e => {
+        if (e.key === 'Escape') overlay.remove();
+        if (e.key !== 'Tab') return;
+        const controls = [...panel.querySelectorAll('button:enabled,input:enabled')].filter(el => el.getClientRects().length);
+        const first = controls[0], last = controls.at(-1);
+        if (e.target === (e.shiftKey ? first : last)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+        }
+    });
+    document.body.appendChild(overlay);
+    window.lucide?.createIcons({ root: overlay });
+    panel.querySelector('[data-close]').focus();
+}
 
 let chapterSortOrder = 'desc'; // 'asc' or 'desc'
 
@@ -55,7 +92,7 @@ function updateGlobalDownloadManager() {
         item.innerHTML = `
             <div class="gdm-item-info">
                 <span class="gdm-item-title">${task.title}</span>
-                <span class="gdm-item-status">${task.status}</span>
+                <span class="gdm-item-status"></span>
             </div>
             <div class="gdm-item-progress">
                 <div class="gdm-item-bar" style="width: ${task.percent}%"></div>
@@ -65,6 +102,7 @@ function updateGlobalDownloadManager() {
             </button>
         `;
         
+        item.querySelector('.gdm-item-status').textContent = task.status;
         item.querySelector('.gdm-item-cancel').addEventListener('click', () => {
             if(task.controller) task.controller.abort();
             activeDownloads.delete(id);
@@ -118,20 +156,19 @@ export function showBookmarkModal(mangaId, onUpdateCallback) {
     overlay.className = 'bookmark-modal-overlay';
     overlay.innerHTML = `
         <div class="bookmark-modal">
-            <h3>Зберегти в...</h3>
-            <div class="category-list">
+            ${menuHeader('bookmark-plus', 'Зберегти в категорію')}
+            <div class="library-stack">
                 ${categories.map(category => `
-                    <button class="category-btn ${currentCategory && category.name === currentCategory.name ? 'active' : ''}" 
-                            data-category="${category.name}"
-                            style="${currentCategory && category.name === currentCategory.name ? `background-color:${category.color}; border-color:${category.color}; color: var(--background-dark);` : ''}">
-                        ${category.name}
+                    <button class="library-category" aria-pressed="${category.name === currentCategory?.name}">
+                        <span class="library-dot"></span><strong></strong>
+                        <i data-lucide="${category.name === currentCategory?.name ? 'check' : 'chevron-right'}"></i>
                     </button>
-                `).join('')}
+                `).join('') || '<p>Створіть категорію в кабінеті.</p>'}
             </div>
             ${currentCategory ? '<button class="remove-bookmark-btn">Видалити із закладок</button>' : ''}
         </div>
     `;
-    document.body.appendChild(overlay);
+    mountMenu(overlay, categories);
 
     overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
@@ -141,10 +178,10 @@ export function showBookmarkModal(mangaId, onUpdateCallback) {
 
     overlay.querySelector('.bookmark-modal').addEventListener('click', (e) => {
         e.stopPropagation();
-        const target = e.target;
-        
-        if (target.classList.contains('category-btn')) {
-            const categoryName = target.dataset.category;
+        const target = e.target.closest('button');
+        if (!target) return;
+        if (target.classList.contains('library-category')) {
+            const categoryName = target.dataset.categoryName;
             addBookmark(mangaId, categoryName);
             overlay.remove();
             onUpdateCallback();
@@ -169,16 +206,14 @@ export function getStatusClass(status) {
     }
 }
 
-export function setupTabs(onTabChange) {
-    const tabLinks = document.querySelectorAll('.tab-link');
-    const tabContents = document.querySelectorAll('.tab-content');
+export function setupTabs(onTabChange, tabLinks = document.querySelectorAll('.tab-link')) {
 
     tabLinks.forEach(link => {
         link.addEventListener('click', () => {
             const tab = link.dataset.tab;
-            tabLinks.forEach(l => l.classList.remove('active'));
+            document.querySelectorAll('.tab-link').forEach(l => l.classList.remove('active'));
             link.classList.add('active');
-            tabContents.forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
             document.getElementById(tab)?.classList.add('active');
             if (typeof onTabChange === 'function') {
                 onTabChange(tab);
@@ -219,10 +254,12 @@ export function renderChapterList(manga, sortOrder) {
 
     chapterList.innerHTML = sortedChapters.map(ch => {
         const isRead = isChapterRead(manga.id, ch.id);
-        const chapterUrl = ch.externalUrl ? ch.externalUrl : `#reader?mangaId=${manga.slug || manga.id}&chapterId=${ch.chapter}`;
-        const absoluteUrl = ch.externalUrl ? ch.externalUrl : new URL(chapterUrl, window.location.href).href;
+        const chapterUrl = ch.externalUrl ? ch.externalUrl : `#reader?mangaId=${manga.slug || manga.id}&chapterId=${ch.chapter}&entry=${ch.id}`;
+        const absoluteUrl = ch.externalUrl || new URL(chapterUrl, window.location.href).href;
         const targetAttr = ch.externalUrl ? 'target="_blank" rel="noopener noreferrer"' : '';
-        const externalIcon = ch.externalUrl ? `<i data-lucide="external-link" style="width: 14px; height: 14px; margin-left: 4px; vertical-align: middle;"></i>` : '';
+        const externalIcon = ch.externalUrl
+            ? '<span class="external-chapter-label"><i data-lucide="external-link" aria-hidden="true"></i>На іншому сайті</span>'
+            : '';
         
         let dateStr = ch.date || '';
         if (dateStr.length === 10) dateStr += 'T00:00:00';
@@ -237,13 +274,18 @@ export function renderChapterList(manga, sortOrder) {
 
         return `
             <li class="${isRead ? 'read-chapter' : ''}">
-                <div class="chapter-info-col">
-                    <a href="${chapterUrl}" ${targetAttr} class="chapter-link">Том ${ch.volume}, Розділ ${ch.chapter}${ch.title ? `: ${ch.title}` : ''}${externalIcon}</a>
-                    ${teamsHtml}
+                <button class="icon-button eye-icon ${isRead ? 'read' : ''}" data-manga-id="${manga.id}" data-chapter-id="${ch.id}"
+                        title="Позначити як прочитане" aria-pressed="${isRead}">
+                    <i data-lucide="eye"></i>
+                </button>
+                <div class="chapter-content">
+                    <div class="chapter-info-col">
+                        <a href="${chapterUrl}" ${targetAttr} class="chapter-link">Том ${ch.volume}, Розділ ${ch.chapter}${ch.title ? `: ${ch.title}` : ''}${externalIcon}</a>
+                        ${teamsHtml}
+                    </div>
+                    <span class="chapter-date">${displayDate}</span>
                 </div>
                 <span class="chapter-meta">
-                    <i data-lucide="eye" class="eye-icon ${isRead ? 'read' : ''}" data-manga-id="${manga.id}" data-chapter-id="${ch.id}"></i>
-                    ${displayDate}
                     <button class="icon-button copy-chapter-btn" title="Скопіювати посилання" data-chapter-url="${absoluteUrl}">
                         <i data-lucide="copy"></i>
                     </button>
@@ -265,7 +307,10 @@ export function updateReadButton(manga) {
     if (!readButton || !manga.chapters || manga.chapters.length === 0) return;
 
     const sortedChapters = [...manga.chapters].sort((a,b) => a.chapter - b.chapter);
-    let firstUnreadChapter = sortedChapters.find(ch => !isChapterRead(manga.id, ch.id));
+    const readIds = new Set(getHistory().filter(item => item.mangaId === manga.id).map(item => item.chapterId));
+    let firstUnreadChapter = sortedChapters.find(ch => !readIds.has(ch.id));
+    const started = sortedChapters.some(ch => readIds.has(ch.id));
+    readButton.textContent = !started ? 'Читати' : firstUnreadChapter ? 'Продовжити' : 'Перечитати';
 
     if (!firstUnreadChapter) {
         firstUnreadChapter = sortedChapters[0]; 
@@ -273,6 +318,7 @@ export function updateReadButton(manga) {
 
     if (firstUnreadChapter.externalUrl) {
         readButton.href = firstUnreadChapter.externalUrl;
+        readButton.textContent += ' на іншому сайті ↗';
         readButton.target = '_blank';
         readButton.rel = 'noopener noreferrer';
     } else {
@@ -282,10 +328,169 @@ export function updateReadButton(manga) {
     }
 }
 
-// ЗАМІНІТЬ ЦЮ ФУНКЦІЮ ПОВНІСТЮ
+function hintSwipe(list, history) {
+    const row = history ? list.firstElementChild : list.querySelector('li:not(.read-chapter)') || list.firstElementChild;
+    if (!row || !matchMedia('(max-width: 768px) and (prefers-reduced-motion: no-preference)').matches) return;
+    const key = history ? 'historySwipeHintViews' : 'chapterSwipeHintViews';
+    const observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.6) return;
+        observer.disconnect();
+        if (!row.isConnected || row.dataset.reveal || row.classList.contains('dragging')) return;
+        try {
+            const views = Number(localStorage.getItem(key) || 0);
+            if (views >= 3) return;
+            localStorage.setItem(key, String(views + 1));
+        } catch { return; }
+        row.classList.add('swipe-hint');
+        row.addEventListener('animationend', () => row.classList.remove('swipe-hint'), { once: true });
+    }, { threshold: 0.6 });
+    observer.observe(row);
+    list.addEventListener('pointerdown', () => {
+        observer.disconnect();
+        row.classList.remove('swipe-hint');
+    }, { once: true });
+}
+
+function showSwipeMenu(row, history) {
+    const menu = document.createElement('dialog');
+    menu.className = 'chapter-menu';
+    menu.setAttribute('aria-label', history ? 'Історія читання' : 'Дії з розділом');
+    const read = row.classList.contains('read-chapter');
+    const actions = history ? [['.history-btn-remove', 'Видалити тайтл з історії']] : [
+        ['.eye-icon', read ? 'Позначити як непрочитане' : 'Позначити як прочитане'],
+        ['.download-chapter-btn', 'Завантажити розділ'],
+        ['.copy-chapter-btn', 'Скопіювати посилання']
+    ];
+    for (const [selector, label] of actions) {
+        const action = row.querySelector(selector);
+        const button = document.createElement('button');
+        const icon = action.querySelector('svg');
+        if (icon) button.append(icon.cloneNode(true));
+        button.append(label);
+        button.onclick = () => {
+            menu.close();
+            action.click();
+        };
+        menu.append(button);
+    }
+    menu.onclick = e => {
+        if (e.target === menu) menu.close();
+    };
+    menu.onclose = () => menu.remove();
+    row.closest('.chapter-list, .history-list').append(menu);
+    menu.showModal();
+}
+
+export function enableListSwipes(list, { history = false } = {}) {
+    if (list.dataset.swipes) return;
+    list.dataset.swipes = 'enabled';
+    hintSwipe(list, history);
+    const rowSelector = history ? '.history-row' : 'li';
+    const content = history ? '.history-card' : '.chapter-content';
+    const primary = history ? '.history-btn-remove' : '.eye-icon';
+    const reveal = history ? 'delete' : 'read';
+    const direction = history ? -1 : 1;
+    const commitFraction = 0.6;
+    const mobile = matchMedia('(max-width: 768px)');
+    let drag;
+    let suppressClick = false;
+
+    function closeMenu() {
+        list.querySelector('[data-reveal]')?.removeAttribute('data-reveal');
+    }
+
+    list.addEventListener('contextmenu', e => {
+        if (mobile.matches && e.target.closest(content) && !e.target.closest('.chapter-team-badge')) {
+            e.preventDefault();
+        }
+    });
+    list.addEventListener('pointerdown', e => {
+        suppressClick = false;
+        const row = e.target.closest(rowSelector);
+        if (!mobile.matches || !row || !e.isPrimary || e.button !== 0) return;
+        if (!row.dataset.reveal) closeMenu();
+        const start = row.dataset.reveal === reveal ? 60 : row.dataset.reveal ? -116 : 0;
+        drag = { row, id: e.pointerId, x: e.clientX, y: e.clientY, start, width: row.offsetWidth };
+        if (e.target.closest(content) && !e.target.closest('.chapter-team-badge')) {
+            drag.timer = setTimeout(() => {
+                drag = null;
+                if (!row.isConnected) return;
+                suppressClick = true;
+                closeMenu();
+                showSwipeMenu(row, history);
+            }, 500);
+        }
+    });
+
+    list.addEventListener('pointermove', e => {
+        if (drag?.id !== e.pointerId) return;
+        const dx = direction * (e.clientX - drag.x);
+        const dy = e.clientY - drag.y;
+        if (!drag.active) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+            clearTimeout(drag.timer);
+            if (Math.abs(dy) >= Math.abs(dx)) {
+                drag = null;
+                return;
+            }
+            drag.active = true;
+            drag.row.setPointerCapture(e.pointerId);
+            drag.row.classList.add('dragging');
+        }
+        const shift = Math.max(history ? 0 : -116, Math.min(drag.width, drag.start + dx));
+        drag.row.classList.toggle('swipe-ready', shift >= drag.width * commitFraction);
+        drag.row.style.setProperty('--shift', direction * shift + 'px');
+    });
+
+    function finish(e) {
+        if (drag?.id !== e.pointerId) return;
+        const { row, x, start, active, width } = drag;
+        clearTimeout(drag.timer);
+        drag = null;
+        if (!active) return;
+        row.classList.remove('dragging', 'swipe-ready');
+        row.style.removeProperty('--shift');
+        if (e.type !== 'pointerup') return;
+        suppressClick = true;
+        const dx = direction * (e.clientX - x);
+        if (Math.abs(dx) < 24) return;
+        closeMenu();
+        if (start + dx >= width * commitFraction) {
+            row.querySelector(primary).click();
+            suppressClick = true;
+            return;
+        }
+        if (dx > 0 && start >= 0) row.dataset.reveal = reveal;
+        if (!history && dx < 0 && start <= 0) row.dataset.reveal = 'actions';
+    }
+    list.addEventListener('pointerup', finish);
+    list.addEventListener('pointercancel', finish);
+    list.addEventListener('click', e => {
+        if ((suppressClick && e.detail) || (mobile.matches && e.target.closest('[data-reveal] ' + content))) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (!suppressClick) closeMenu();
+        }
+        suppressClick = false;
+    }, true);
+    list.addEventListener('focusin', e => {
+        if (!mobile.matches || !e.target.matches(':focus-visible')) return;
+        closeMenu();
+        const button = e.target.closest('button');
+        if (button?.closest(rowSelector)) button.closest(rowSelector).dataset.reveal = button.matches(primary) ? reveal : 'actions';
+    });
+    list.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            list.querySelector(history ? '[data-reveal] .history-btn-resume' : '[data-reveal] .chapter-link')?.focus();
+            closeMenu();
+        }
+    });
+}
+
 export function handleChapterListClicks(manga) {
     const chapterListUl = document.querySelector('.chapter-list ul');
     if (chapterListUl) {
+        enableListSwipes(chapterListUl);
         chapterListUl.addEventListener('click', (e) => {
             const target = e.target;
             const eyeIcon = target.closest('.eye-icon');
@@ -308,6 +513,8 @@ export function handleChapterListClicks(manga) {
                     eyeIcon.classList.add('read');
                     chapterItem.classList.add('read-chapter');
                 }
+                eyeIcon.setAttribute('aria-pressed', eyeIcon.classList.contains('read'));
+                chapterItem.removeAttribute('data-reveal');
                 updateReadButton(manga);
             }
 
@@ -394,7 +601,7 @@ async function startBatchDownload(mangaId, chapters, quality) {
 
     const allNovel = chapters.every(ch => !!ch.content);
 
-    if (allNovel) {
+    if (allNovel && chapters.length > 1 && quality !== 'offline') {
         try {
             const onProgress = (percent, status) => {
                 task.percent = percent;
@@ -428,14 +635,18 @@ async function startBatchDownload(mangaId, chapters, quality) {
             };
 
             const isNovel = !!chapter.content;
-            if (isNovel) {
+            if (quality === 'offline' || (quality === 'cbz' && !isNovel)) {
+                await saveChapter(getMangaById(mangaId), chapter, quality, controller.signal, onProgress);
+                await new Promise(resolve => setTimeout(resolve, 600));
+            } else if (isNovel) {
                 await downloadChapterAsEpub(mangaId, chapter.id, { onProgress, signal: controller.signal });
             } else {
                 await downloadChapterAsPdf(mangaId, chapter.id, { quality, onProgress, signal: controller.signal });
             }
         } catch (error) {
             if (error.message === 'Aborted') break;
-            task.status = 'Пропущено';
+            if (controller.signal.aborted) break;
+            task.status = error.name === 'QuotaExceededError' ? 'Бракує місця' : 'Помилка · ' + error.message;
             updateGlobalDownloadManager();
             await new Promise(resolve => setTimeout(resolve, 2000));
         }
@@ -448,7 +659,7 @@ async function startBatchDownload(mangaId, chapters, quality) {
 }
 
 
-function showBatchDownloadModal(manga) {
+function showBatchDownloadModal(manga, single) {
     const existingModal = document.querySelector('.batch-download-modal-overlay');
     if (existingModal) existingModal.remove();
 
@@ -458,40 +669,19 @@ function showBatchDownloadModal(manga) {
         <div class="batch-download-modal">
             <!-- View 1: Batch Selection -->
             <div id="batch-selection-view" class="view">
-                <h3>Завантажити...</h3>
-                <button class="button" data-batch="5">Останні 5 розділів</button>
-                <button class="button" data-batch="10">Останні 10 розділів</button>
-                <button class="button" data-batch="15">Останні 15 розділів</button>
-                <button class="button" data-batch="unread">Всі непрочитані</button>
+                ${menuHeader('download', 'Завантажити розділи')}
+                <div class="library-batches" role="group" aria-label="Останні розділи">
+                    ${[5, 10, 15].map(n => `<button data-batch="${n}" aria-label="Останні ${n} розділів">Останні<b>${n}</b></button>`).join('')}
+                </div>
+                <button data-batch="unread"><i data-lucide="book-open"></i>Усі непрочитані</button>
             </div>
 
             <!-- View 2: Quality Selection -->
             <div id="quality-selection-view" class="view hidden">
-                <h3>Виберіть якість</h3>
-                 <div class="download-options">
-                    <div class="download-quality-option" data-quality="compressed">
-                        <div class="quality-icon">
-                            <i data-lucide="archive"></i>
-                        </div>
-                        <p class="quality-text-main">Стиснутий</p>
-                        <p class="quality-text-secondary">Менший розмір</p>
-                    </div>
-                    <div class="download-quality-option" data-quality="original">
-                        <div class="quality-icon">
-                            <i data-lucide="file-check-2"></i>
-                        </div>
-                        <p class="quality-text-main">Оригінал</p>
-                        <p class="quality-text-secondary">Краща якість</p>
-                    </div>
-                </div>
             </div>
         </div>
     `;
-    document.body.appendChild(overlay);
-
-    if (window.lucide) {
-        lucide.createIcons({ root: overlay });
-    }
+    mountMenu(overlay);
 
     let chaptersToDownload = [];
     
@@ -503,7 +693,7 @@ function showBatchDownloadModal(manga) {
     });
 
     batchSelectionView.addEventListener('click', e => {
-        const batchType = e.target.dataset.batch;
+        const batchType = e.target.closest('[data-batch]')?.dataset.batch;
         if (!batchType) return;
         
         const sortedChapters = [...manga.chapters].sort((a, b) => b.chapter - a.chapter);
@@ -523,12 +713,28 @@ function showBatchDownloadModal(manga) {
             return;
         }
 
-        batchSelectionView.classList.add('hidden');
-        qualitySelectionView.classList.remove('hidden');
+        showFormats();
     });
 
+    function showFormats() {
+        batchSelectionView.classList.add('hidden');
+        qualitySelectionView.innerHTML = formatMenu(chaptersToDownload, single);
+        qualitySelectionView.classList.remove('hidden');
+        window.lucide?.createIcons({root: overlay});
+        qualitySelectionView.querySelector('button').focus();
+    }
+    if (single) {
+        chaptersToDownload = [single];
+        showFormats();
+    }
     qualitySelectionView.addEventListener('click', e => {
-        const qualityOption = e.target.closest('.download-quality-option');
+        if (e.target.closest('[data-back]')) {
+            if (single) return overlay.remove();
+            qualitySelectionView.classList.add('hidden');
+            batchSelectionView.classList.remove('hidden');
+            return;
+        }
+        const qualityOption = e.target.closest('[data-quality]');
         if (!qualityOption) return;
         const quality = qualityOption.dataset.quality;
 
@@ -609,82 +815,88 @@ export function showCategoryManagerModal(onUpdateCallback) {
     const overlay = document.createElement('div');
     overlay.className = 'category-manager-overlay';
 
-    let categoryListHTML = bookmarks.categories.map(cat => `
-        <li data-category-name="${cat.name}">
-            <span class="color-swatch" style="background-color: ${cat.color};"></span>
-            <span class="category-text">${cat.name}</span>
-            <div class="category-item-actions">
-                <button class="icon-button edit-cat-btn" title="Редагувати">
-                    <i data-lucide="pencil" style="width: 18px; height: 18px;"></i>
-                </button>
-                <button class="icon-button delete-cat-btn" title="Видалити">
-                    <i data-lucide="trash-2" style="width: 18px; height: 18px;"></i>
-                </button>
-            </div>
-        </li>
-    `).join('');
-
+    const palette = ['#009b78', '#57b947', '#e7aa16', '#f47632', '#e64b63', '#c24aa7', '#885ae6', '#3478ec', '#169dbb', '#788392'];
     overlay.innerHTML = `
         <div class="category-manager-modal">
-            <h3>Керування категоріями</h3>
-            <div class="add-category-form">
-                <input type="text" id="new-category-input" placeholder="Назва нової категорії..." required>
-                <input type="color" id="new-category-color" value="#333333">
-                <button id="add-new-category-btn" class="button">+</button>
-            </div>
-            <ul class="category-manager-list">${categoryListHTML}</ul>
+            ${menuHeader('folders', 'Категорії')}
+            <form class="library-form">
+                <div class="library-fields">
+                    <input type="text" required aria-label="Назва категорії" placeholder="Нова категорія">
+                    <button type="reset" class="library-icon" aria-label="Скасувати зміни" hidden><i data-lucide="undo-2"></i></button>
+                    <button type="submit" class="library-icon" aria-label="Додати категорію"><i data-lucide="plus"></i></button>
+                </div>
+                <div class="library-palette">
+                    ${palette.map(color => `<button type="button" data-color="${color}" style="--swatch:${color}" aria-label="Колір ${color}"></button>`).join('')}
+                </div>
+                <div class="library-custom">
+                    <label><input type="color" value="${palette[0]}">Свій колір</label>
+                    <input type="text" aria-label="HEX-код кольору" required pattern="#?[a-fA-F0-9]{6}" value="${palette[0]}" maxlength="7">
+                </div>
+            </form>
+            <ul class="library-stack">${bookmarks.categories.map(() => `
+                <li class="library-category">
+                    <span class="library-dot"></span><strong></strong>
+                    <button class="library-icon edit-cat-btn" aria-label="Редагувати"><i data-lucide="pencil"></i></button>
+                    <button class="library-icon delete-cat-btn" aria-label="Видалити"><i data-lucide="trash-2"></i></button>
+                </li>`).join('')}
+            </ul>
         </div>
     `;
+    mountMenu(overlay, bookmarks.categories);
+    const list = overlay.querySelector('ul');
+    const form = overlay.querySelector('form');
+    const [nameInput, colorInput, hex] = form.querySelectorAll('input');
+    const submit = form.querySelector('[type=submit]');
+    const cancel = form.querySelector('[type=reset]');
+    let editing = null;
 
-    document.body.appendChild(overlay);
-
-    if (window.lucide) {
-        lucide.createIcons({ root: overlay });
+    function selectColor(value, sync = true) {
+        colorInput.value = value;
+        if (sync) hex.value = colorInput.value.toUpperCase();
+        form.querySelectorAll('[data-color]').forEach(btn =>
+            btn.setAttribute('aria-pressed', btn.dataset.color === colorInput.value));
     }
-
-    const list = overlay.querySelector('.category-manager-list');
-    const nameInput = overlay.querySelector('#new-category-input');
-    const colorInput = overlay.querySelector('#new-category-color');
-
+    form.querySelectorAll('[data-color]').forEach(btn => btn.onclick = () => selectColor(btn.dataset.color));
+    colorInput.oninput = () => selectColor(colorInput.value);
+    hex.oninput = () => {
+        if (hex.validity.valid) selectColor('#' + hex.value.replace('#', ''), false);
+    };
+    nameInput.oninput = () => nameInput.setCustomValidity('');
+    function edit(category) {
+        editing = category;
+        nameInput.value = category?.name ?? '';
+        nameInput.setCustomValidity('');
+        selectColor(category?.color ?? palette[0]);
+        cancel.hidden = !category;
+        submit.setAttribute('aria-label', category ? 'Зберегти зміни' : 'Додати категорію');
+        submit.innerHTML = `<i data-lucide="${category ? 'check' : 'plus'}"></i>`;
+        window.lucide?.createIcons({ root: submit });
+        for (const row of list.children) row.classList.toggle('editing', row.dataset.categoryName === category?.name);
+        nameInput.focus();
+    }
+    selectColor(palette[0]);
+    form.onreset = e => { e.preventDefault(); edit(null); };
     overlay.addEventListener('click', e => {
         if (e.target === overlay) overlay.remove();
     });
-
-    overlay.querySelector('#add-new-category-btn').addEventListener('click', () => {
-        const newName = nameInput.value.trim();
-        const newColor = colorInput.value;
-        if (newName && !bookmarks.categories.some(c => c.name === newName)) {
-            addCategory(newName, newColor);
-            onUpdateCallback();
-            overlay.remove();
-        } else {
-            nameInput.style.borderColor = 'red';
+    form.onsubmit = e => {
+        e.preventDefault();
+        const name = nameInput.value.trim();
+        if (!name || bookmarks.categories.some(c => c !== editing && c.name === name)) {
+            nameInput.setCustomValidity(name ? 'Така категорія вже існує' : 'Введіть назву');
+            nameInput.reportValidity();
+            return;
         }
-    });
+        if (editing) updateCategory(editing.name, name, colorInput.value);
+        else addCategory(name, colorInput.value);
+        onUpdateCallback();
+        overlay.remove();
+    };
 
     list.addEventListener('click', async e => {
         const editBtn = e.target.closest('.edit-cat-btn');
         const deleteBtn = e.target.closest('.delete-cat-btn');
-
-        if (editBtn) {
-            const li = editBtn.closest('li');
-            const oldName = li.dataset.categoryName;
-            const currentCategory = bookmarks.categories.find(c => c.name === oldName);
-            
-            const newName = await showCustomPrompt(`Введіть нову назву для "${oldName}":`, oldName);
-            
-            if (newName && newName.trim() !== '') {
-                 if (oldName !== newName.trim() && bookmarks.categories.some(c => c.name === newName.trim())) {
-                    await showCustomAlert("Помилка: Категорія з такою назвою вже існує.");
-                    return;
-                }
-                // Замість другого prompt, можна було б відкрити color picker, але це ускладнить код.
-                // Для простоти, залишимо як є, користувач може видалити і створити нову з іншим кольором.
-                updateCategory(oldName, newName.trim(), currentCategory.color);
-                onUpdateCallback();
-                overlay.remove();
-            }
-        }
+        if (editBtn) edit(bookmarks.categories.find(c => c.name === editBtn.closest('li').dataset.categoryName));
 
         if (deleteBtn) {
             const li = deleteBtn.closest('li');
@@ -708,113 +920,30 @@ export function showCategoryManagerModal(onUpdateCallback) {
 
 // Вставте цю нову функцію у файл ui.js
 function showDownloadOptionsModal(mangaId, chapterId) {
-    const existingModal = document.querySelector('.download-modal-overlay');
-    if (existingModal) existingModal.remove();
-
-    const overlay = document.createElement('div');
-    overlay.className = 'download-modal-overlay';
-    overlay.innerHTML = `
-        <div class="download-modal">
-            <h3>Завантажити розділ</h3>
-            <div class="download-options">
-                <div class="download-quality-option" data-quality="compressed">
-                    <div class="quality-icon">
-                        <i data-lucide="archive"></i>
-                    </div>
-                    <p class="quality-text-main">Стиснутий</p>
-                    <p class="quality-text-secondary">Менший розмір</p>
-                </div>
-                <div class="download-quality-option" data-quality="original">
-                    <div class="quality-icon">
-                        <i data-lucide="file-check-2"></i>
-                    </div>
-                    <p class="quality-text-main">Оригінал</p>
-                    <p class="quality-text-secondary">Краща якість</p>
-                </div>
-            </div>
-            <p class="download-note">Завантаження розпочнеться у фоні.</p>
-        </div>
-    `;
-    document.body.appendChild(overlay);
-
-    if (window.lucide) {
-        lucide.createIcons({ root: overlay });
-    }
-
-    const optionsDiv = overlay.querySelector('.download-options');
-
-    overlay.addEventListener('click', e => {
-        if (e.target === overlay) {
-            overlay.remove();
-        }
-    });
-
     const manga = getMangaById(mangaId);
     const chapter = manga.chapters.find(c => c.id === chapterId);
-    const isNovel = !!chapter.content;
+    showBatchDownloadModal(manga, chapter);
+}
 
-    if (isNovel) {
-        overlay.remove();
-        const taskId = 'single_' + chapterId + '_' + Date.now();
-        const controller = new AbortController();
-        const task = { title: `Розділ ${chapter.chapter}`, status: 'Підготовка...', percent: 0, controller };
-        activeDownloads.set(taskId, task);
-        updateGlobalDownloadManager();
-
-        const onProgress = (percent, status) => {
-            task.percent = Math.round(percent);
-            task.status = `${status} ${Math.round(percent)}%`;
-            updateGlobalDownloadManager();
-        };
-
-        downloadChapterAsEpub(mangaId, chapterId, { onProgress, signal: controller.signal })
-            .then(() => {
-                activeDownloads.delete(taskId);
-                updateGlobalDownloadManager();
-            })
-            .catch(err => {
-                if (err.message !== 'Aborted') {
-                    task.status = 'Помилка!';
-                    updateGlobalDownloadManager();
-                    setTimeout(() => { activeDownloads.delete(taskId); updateGlobalDownloadManager(); }, 3000);
-                }
-            });
-        return;
-    }
-
-    optionsDiv.addEventListener('click', e => {
-        const qualityOption = e.target.closest('.download-quality-option');
-        if (!qualityOption) return;
-
-        const quality = qualityOption.dataset.quality;
-        
-        overlay.remove();
-        
-        const taskId = 'single_' + chapterId + '_' + Date.now();
-        const controller = new AbortController();
-        const task = { title: `Розділ ${chapter.chapter}`, status: 'Підготовка...', percent: 0, controller };
-        activeDownloads.set(taskId, task);
-        updateGlobalDownloadManager();
-
-        const onProgress = (percent, status) => {
-            task.percent = Math.round(percent);
-            task.status = `${status} ${Math.round(percent)}%`;
-            updateGlobalDownloadManager();
-        };
-
-        downloadChapterAsPdf(mangaId, chapterId, { quality, onProgress, signal: controller.signal })
-            .then(() => {
-                activeDownloads.delete(taskId);
-                updateGlobalDownloadManager();
-            })
-            .catch(err => {
-                if (err.message !== 'Aborted') {
-                    task.status = 'Помилка!';
-                    updateGlobalDownloadManager();
-                    setTimeout(() => { activeDownloads.delete(taskId); updateGlobalDownloadManager(); }, 3000);
-                }
-            });
-    });
+function formatMenu(chapters, single) {
+    const options = [['offline', 'database', 'Зберегти офлайн', chapters.every(ch => ch.content) ? 'Читати без інтернету' : 'Стиснуті сторінки · основна читалка']];
+    if (chapters.some(ch => !ch.content)) {
+        const suffix = chapters.some(ch => ch.content) ? ' + EPUB' : '';
+        options.push(
+            ['cbz', 'archive', 'CBZ' + suffix, 'Оригінальні сторінки для читалки'],
+            ['compressed', 'download', 'PDF' + suffix, 'Стиснуті зображення · менший файл'],
+            ['original', 'file-check-2', 'PDF' + suffix, 'Оригінальна якість']
+        );
+    } else options.push(['epub', 'book-open', 'EPUB', 'Електронна книга']);
+    return `
+        <h3>${single ? 'Розділ ' + Number(single.chapter) : 'Вибрано розділів · ' + chapters.length}</h3>
+        ${options.map(([format, icon, name, hint]) => `
+            <button class="format-choice" data-quality="${format}">
+                <i data-lucide="${icon}"></i>
+                <span>${name}<small>${hint}</small></span>
+            </button>`).join('')}
+        <a href="./offline.html">Офлайн-бібліотека</a>
+        <button class="button" data-back>${single ? 'Скасувати' : 'Назад'}</button>`;
 }
 
 // === НАЛАШТУВАННЯ ЧИТАЛКИ ===
@@ -827,20 +956,10 @@ export function initReaderSettings(readerContentWrapper, manga, isNovel) {
 
     if (!modal) return;
 
-    if (settingsBtn) {
-        settingsBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            modal.style.display = 'block';
-        });
-    }
-
-    if (closeBtn) {
-        closeBtn.addEventListener('click', () => modal.style.display = 'none');
-    }
-
-    // Close on click outside
-    window.addEventListener('click', (e) => {
-        if (e.target === modal) modal.style.display = 'none';
+    settingsBtn?.addEventListener('click', () => modal.showModal());
+    closeBtn?.addEventListener('click', () => modal.close());
+    modal.addEventListener('click', (event) => {
+        if (event.target === modal) modal.close();
     });
 
     // Tabs
@@ -856,11 +975,11 @@ export function initReaderSettings(readerContentWrapper, manga, isNovel) {
     if (isNovel) {
         document.getElementById('novel-settings')?.classList.add('active');
         const modalTitle = modal.querySelector('h2');
-        if(modalTitle) modalTitle.textContent = "Налаштування (Новела)";
+        if(modalTitle) modalTitle.textContent = "Вигляд тексту";
     } else {
         document.getElementById('manga-settings')?.classList.add('active');
         const modalTitle = modal.querySelector('h2');
-        if(modalTitle) modalTitle.textContent = "Налаштування (Манґа/Манхва)";
+        if(modalTitle) modalTitle.textContent = "Налаштування читання";
     }
 
     let settings = getReaderSettings();
@@ -882,8 +1001,14 @@ export function initReaderSettings(readerContentWrapper, manga, isNovel) {
     const elMode = document.getElementById('setting-reading-mode');
     const elFit = document.getElementById('setting-image-fit');
     const elPreload = document.getElementById('setting-preload-images');
-    const elBrightness = document.getElementById('setting-brightness');
-    const elBrightnessVal = document.getElementById('brightness-val');
+    const ranges = [
+        ['brightness', 'brightness', 100],
+        ['contrast', 'contrast', 100],
+        ['reader-width', 'readerWidth', 960],
+        ['page-gap', 'pageGap', 0],
+        ['novel-font-size', 'novelFontSize', 1.1],
+        ['novel-line', 'novelLineHeight', 1.6]
+    ];
     const elTapScroll = document.getElementById('setting-tap-scroll');
     const elNovelFont = document.getElementById('setting-novel-font');
     const elNovelTheme = document.getElementById('setting-novel-theme');
@@ -904,10 +1029,14 @@ export function initReaderSettings(readerContentWrapper, manga, isNovel) {
         const readerPage = document.querySelector('.reader-page');
 
         if (isNovel) {
-            readerContent.style.fontSize = settings.novelFontSize + 'rem';
-            readerContent.style.lineHeight = settings.novelLineHeight;
-            readerContent.style.fontFamily = settings.novelFontFamily === 'serif' ? 'Georgia, serif' : 'system-ui, sans-serif';
-            
+            const fontSize = settings.novelFontSize ?? 1.1;
+            const spacing = settings.novelLineHeight ?? 1.6;
+            readerPage.style.setProperty('--novel-size', fontSize + 'rem');
+            readerPage.style.setProperty('--novel-spacing', spacing);
+            readerPage.style.setProperty('--novel-font', settings.novelFontFamily === 'serif' ? 'Georgia, serif' : 'system-ui, sans-serif');
+            elNovelFontVal.value = Math.round(fontSize * 100) + '%';
+            elNovelLineVal.value = spacing.toLocaleString('uk-UA');
+
             if (readerPage) {
                 readerPage.classList.add('is-novel');
                 readerPage.classList.remove('novel-theme-light', 'novel-theme-dark', 'novel-theme-sepia');
@@ -918,6 +1047,13 @@ export function initReaderSettings(readerContentWrapper, manga, isNovel) {
                 readerPage.classList.remove('is-novel', 'novel-theme-light', 'novel-theme-dark', 'novel-theme-sepia');
             }
             
+            readerContentWrapper.style.setProperty('--reader-contrast', (settings.contrast ?? 100) / 100);
+            readerContentWrapper.style.setProperty('--page-gap', (settings.pageGap ?? 0) + 'px');
+            readerPage?.style.setProperty('--reader-width', (settings.readerWidth ?? 960) + 'px');
+            const vertical = settings.mangaReadingMode === 'vertical';
+            modal.querySelector('.vertical-gap').hidden = !vertical;
+            modal.querySelector('.horizontal-tap').hidden = vertical;
+
             // Remove previous mode classes
             readerContent.classList.remove('mode-vertical', 'mode-horizontal-ltr', 'mode-horizontal-rtl');
             readerContent.classList.add(`mode-${settings.mangaReadingMode}`);
@@ -933,7 +1069,9 @@ export function initReaderSettings(readerContentWrapper, manga, isNovel) {
         const buttons = el.querySelectorAll('.segment-btn');
         const updateUI = (val) => {
             buttons.forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.value === String(val));
+                const selected = btn.dataset.value === String(val);
+                btn.classList.toggle('active', selected);
+                btn.setAttribute('aria-pressed', String(selected));
             });
         };
         updateUI(currentValue);
@@ -952,51 +1090,26 @@ export function initReaderSettings(readerContentWrapper, manga, isNovel) {
         applySettings({...settings, mangaReadingMode: val});
     });
     setupSegmentedControl(elFit, settings.imageFit || 'width', (val) => applySettings({...settings, imageFit: val}));
-    setupSegmentedControl(elPreload, settings.preloadImages || 3, (val) => applySettings({...settings, preloadImages: parseInt(val)}));
+    setupSegmentedControl(elPreload, settings.preloadImages ?? 3, (val) => applySettings({...settings, preloadImages: parseInt(val)}));
     setupSegmentedControl(elNovelFont, settings.novelFontFamily || 'sans-serif', (val) => applySettings({...settings, novelFontFamily: val}));
     setupSegmentedControl(elNovelTheme, settings.novelTheme || 'dark', (val) => applySettings({...settings, novelTheme: val}));
 
-    if(elBrightness) {
-        elBrightness.value = settings.brightness || 100;
-        if(elBrightnessVal) elBrightnessVal.textContent = settings.brightness || 100;
-        elBrightness.addEventListener('input', (e) => {
-            if(elBrightnessVal) elBrightnessVal.textContent = e.target.value;
-            applySettings({...settings, brightness: parseInt(e.target.value)});
+    for (const [id, key, fallback] of ranges) {
+        const input = document.getElementById('setting-' + id);
+        const value = document.getElementById(id + '-val');
+        input.value = settings[key] ?? fallback;
+        if (value) value.textContent = input.value;
+        input.addEventListener('input', () => {
+            if (value) value.textContent = input.value;
+            applySettings({...settings, [key]: input.valueAsNumber});
         });
     }
-    
+
     if(elTapScroll) {
         elTapScroll.checked = settings.tapToScroll ?? true;
         elTapScroll.addEventListener('change', (e) => applySettings({...settings, tapToScroll: e.target.checked}));
     }
     
-    if(elNovelFontVal) elNovelFontVal.textContent = (settings.novelFontSize || 1.1) + 'rem';
-    if(elNovelLineVal) elNovelLineVal.textContent = (settings.novelLineHeight || 1.6);
-
-    // Font size controls
-    document.getElementById('btn-font-decrease')?.addEventListener('click', () => {
-        let size = Math.max(0.8, (settings.novelFontSize || 1.1) - 0.1);
-        if(elNovelFontVal) elNovelFontVal.textContent = size.toFixed(1) + 'rem';
-        applySettings({...settings, novelFontSize: parseFloat(size.toFixed(1))});
-    });
-    document.getElementById('btn-font-increase')?.addEventListener('click', () => {
-        let size = Math.min(2.5, (settings.novelFontSize || 1.1) + 0.1);
-        if(elNovelFontVal) elNovelFontVal.textContent = size.toFixed(1) + 'rem';
-        applySettings({...settings, novelFontSize: parseFloat(size.toFixed(1))});
-    });
-
-    // Line height controls
-    document.getElementById('btn-line-decrease')?.addEventListener('click', () => {
-        let lh = Math.max(1.0, (settings.novelLineHeight || 1.6) - 0.1);
-        if(elNovelLineVal) elNovelLineVal.textContent = lh.toFixed(1);
-        applySettings({...settings, novelLineHeight: parseFloat(lh.toFixed(1))});
-    });
-    document.getElementById('btn-line-increase')?.addEventListener('click', () => {
-        let lh = Math.min(2.5, (settings.novelLineHeight || 1.6) + 0.1);
-        if(elNovelLineVal) elNovelLineVal.textContent = lh.toFixed(1);
-        applySettings({...settings, novelLineHeight: parseFloat(lh.toFixed(1))});
-    });
-
     // Initial apply
     applySettings(settings);
     return settings;
@@ -1048,7 +1161,7 @@ export function initReaderHeaderBehavior(readerContentWrapper) {
         readerPage.addEventListener('click', (e) => {
             // Prevent toggling if clicked on a tap-zone, button, link, header, or modal
             if (e.target.closest('.tap-zone') || 
-                e.target.closest('.button') || 
+                e.target.closest('.button, button') ||
                 e.target.closest('a') || 
                 e.target.closest('.reader-header') || 
                 e.target.closest('.modal')) {
@@ -1058,7 +1171,7 @@ export function initReaderHeaderBehavior(readerContentWrapper) {
             // Check if we tapped the edges (which is used for scrolling in horizontal mode)
             const readerContentWrapper = document.querySelector('.reader-content-wrapper');
             if (readerContentWrapper && readerContentWrapper.contains(e.target)) {
-                const currentSettings = JSON.parse(localStorage.getItem('reader-settings') || '{}');
+                const currentSettings = getReaderSettings();
                 const tapEnabled = currentSettings.tapToScroll ?? true;
                 const mode = currentSettings.mangaReadingMode || 'horizontal-ltr';
 

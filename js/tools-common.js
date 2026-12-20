@@ -2,39 +2,16 @@
    GOKURAKU TOOLS - COMMON UTILITIES & TAB NAVIGATION (tools-common.js)
    ========================================================================== */
 
-// --- 1. Theme Synchronization with Gokuraku ---
-export function initToolsTheme() {
-    const THEMES = [
-        { id: 'theme_gokuraku', colors: { primary: '#2A5AFF', primaryLight: '#1d4ed8', glow: 'rgba(143, 69, 161, 0.5)', glowLight: 'rgba(29, 78, 216, 0.3)' } },
-        { id: 'theme_old_style', colors: { primary: '#00ff99', primaryLight: '#00824e', glow: 'rgba(0, 255, 153, 0.5)', glowLight: 'rgba(0, 130, 78, 0.3)' } },
-        { id: 'theme_love_is_an_illusion', colors: { primary: '#a875cc', primaryLight: '#6E3E92', glow: 'rgba(240, 140, 85, 0.5)', glowLight: 'rgba(110, 62, 146, 0.3)' } },
-        { id: 'theme_shape_of_symphaty', colors: { primary: '#b67f7a', primaryLight: '#7a4945', glow: 'rgba(179, 153, 134, 0.5)', glowLight: 'rgba(122, 73, 69, 0.3)' } },
-        { id: 'theme_merry_marbling', colors: { primary: '#5c9589', primaryLight: '#3a6159', glow: 'rgba(150, 230, 240, 0.5)', glowLight: 'rgba(58, 97, 89, 0.3)' } },
-        { id: 'theme_ichi_the_witch', colors: { primary: '#ecba30', primaryLight: '#b38810', glow: 'rgba(143, 69, 161, 0.5)', glowLight: 'rgba(179, 136, 16, 0.3)' } }
-    ];
+import { initTheme } from './theme.js';
 
-    const savedMode = localStorage.getItem('gokuThemeMode') || 'dark';
-    const html = document.documentElement;
-    if (savedMode === 'system') {
-        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        html.setAttribute('data-theme', isDark ? 'dark' : 'light');
-    } else {
-        html.setAttribute('data-theme', savedMode);
-    }
+import { initSnow } from './snow.js';
 
-    const savedThemeId = localStorage.getItem('gokuActiveThemeId') || 'theme_gokuraku';
-    const theme = THEMES.find(t => t.id === savedThemeId) || THEMES[0];
-    if (theme) {
-        html.style.setProperty('--theme-accent-dark', theme.colors.primary);
-        html.style.setProperty('--theme-glow-dark', theme.colors.glow);
-        html.style.setProperty('--theme-accent-light', theme.colors.primaryLight || theme.colors.primary);
-        html.style.setProperty('--theme-glow-light', theme.colors.glowLight || theme.colors.glow);
-    }
-}
+initTheme();
+initSnow();
 
 // --- 2. Tab Navigation ("Склеювач" <-> "Стискач") ---
 export function initTabSwitcher() {
-    const tabs = document.querySelectorAll('.tool-tab');
+    const tabs = document.querySelectorAll('.tool-tab[data-tab]');
     const titleBadge = document.getElementById('tool-active-title');
 
     tabs.forEach(tab => {
@@ -54,7 +31,7 @@ export function initTabSwitcher() {
 }
 
 export function switchTool(toolName) {
-    const tabs = document.querySelectorAll('.tool-tab');
+    const tabs = document.querySelectorAll('.tool-tab[data-tab]');
     const views = document.querySelectorAll('.tools-view');
     const titleBadge = document.getElementById('tool-active-title');
 
@@ -74,15 +51,6 @@ export function switchTool(toolName) {
         }
     });
 
-    // Toggle info cards by active tool tab
-    const infoCards = document.querySelectorAll('.info-card');
-    infoCards.forEach(c => {
-        if (c.id === `info-card-${toolName}`) {
-            c.classList.add('active');
-        } else {
-            c.classList.remove('active');
-        }
-    });
 
     if (titleBadge) {
         titleBadge.textContent = toolName === 'compressor' ? 'Стискач' : 'Склеювач';
@@ -255,7 +223,6 @@ export async function executeModalDownload() {
 
 // Global modal event listeners
 document.addEventListener('DOMContentLoaded', () => {
-    initToolsTheme();
     initTabSwitcher();
 
     const modal = document.getElementById('download-modal');

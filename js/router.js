@@ -1,12 +1,17 @@
+import { showEdition } from './editions.js';
+import { community, reportError, account } from './github.js';
+import { savedManga } from './offline.js';
+import { initSnowSettings } from './snow.js';
 import DOMPurify from './vendor/purify.es.mjs';
 import { initBackup } from './backup.js';
 import { loadMangaData, fetchMangaDetails, getAllManga, getMangaById, getLatestUpdates, getChapterById } from '../data-manager.js';
-import { getBookmarks, isBookmarked, addBookmark, removeBookmark, getHistory, addChapterToHistory, removeAllChaptersFromHistory, clearAllHistory, addCategory, deleteCategory, getMangaCategory, getSelectedCover, saveSelectedCover, getEffectiveCover, getAutoCover, isChapterRead } from '../storage-manager.js';
+import { getReaderSettings, getBookmarks, isBookmarked, addBookmark, removeBookmark, getHistory, addChapterToHistory, removeAllChaptersFromHistory, clearAllHistory, addCategory, deleteCategory, getMangaCategory, getSelectedCover, saveSelectedCover, getEffectiveCover, getAutoCover, isChapterRead } from '../storage-manager.js';
 import { initCatalog } from '../catalog.js';
 import { setupDynamicCarousel } from './carousel.js';
-import { setupTabs, timeAgo, renderChapterList, updateReadButton, getStatusClass, handleChapterListClicks, showBookmarkModal, updateBookmarkButton, showCategoryManagerModal, initReaderSettings, initReaderHeaderBehavior, showCustomConfirm } from './ui.js';
-import { loadGiscusForPage } from './giscus-loader.js';
+import { enableListSwipes, setupTabs, timeAgo, renderChapterList, updateReadButton, getStatusClass, handleChapterListClicks, showBookmarkModal, updateBookmarkButton, showCategoryManagerModal, initReaderSettings, initReaderHeaderBehavior, showCustomConfirm } from './ui.js';
+import { mountFeed } from './community.js';
 import { initClicker } from './clicker.js';
+import { beginNavigation, slidePages } from './page-sweep.js';
 import { transitionManager } from './transition-manager.js';
 
 // Локальна копія DOMPurify працює і без доступу до CDN.
@@ -40,51 +45,46 @@ async function fetchPageContent(page) {
 
 let currentRouteId = 0;
 
-async function loadPage(page, params, routeId, skipAnimation = false) {
+async function loadPage(page, params, routeId, skipAnimation = false, direction = null) {
     const main = document.querySelector('main');
     
+    let content, localManga;
     try {
-        if (page === 'title') {
-            // Для тайтлу рендеримо розмітку миттєво без спінера, щоб запустити анімацію розширення картки
-            const content = await fetchPageContent('title');
-            await loadMangaData();
-            if (routeId !== currentRouteId) return;
-            main.innerHTML = content;
-            main.classList.remove('fade-out');
-            window.scrollTo(0, 0);
-        } else if (skipAnimation) {
-            const content = await fetchPageContent(page);
-            if (routeId !== currentRouteId) return;
-            await loadMangaData();
-            main.innerHTML = content;
-            main.classList.remove('fade-out');
+        content = await fetchPageContent(page);
+        if (routeId !== currentRouteId) return;
+        if (page === 'reader' && params.has('offline')) {
+            localManga = await savedManga(Number(params.get('mangaId')), Number(params.get('chapterId')));
         } else {
-            // Швидкий плавний fade-out для інших сторінок
-            main.classList.add('fade-out');
-            await new Promise(resolve => setTimeout(resolve, 120));
-            if (routeId !== currentRouteId) return;
-
-            const content = await fetchPageContent(page);
-            if (routeId !== currentRouteId) return;
             await loadMangaData();
-
-            main.innerHTML = content;
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    main.classList.remove('fade-out');
-                });
-            });
+            if (page === 'reader') await fetchMangaDetails(params.get('mangaId'));
         }
+        if (routeId !== currentRouteId) return;
     } catch (e) {
         console.error(e);
         if (routeId !== currentRouteId) return;
         main.innerHTML = '<div class="empty-category-message" role="alert"><p>Не вдалося завантажити сторінку або каталог. Перевірте з’єднання та спробуйте ще раз.</p><button class="button button-primary" id="retry-loading">Спробувати ще раз</button></div>';
         main.querySelector('#retry-loading').addEventListener('click', handleNavigation);
-        main.classList.remove('fade-out');
         return;
     }
 
+    const origin = transitionManager.getOrigin();
+    const expandsCard = page === 'title' && origin?.mangaId === params.get('id');
+    let rendering;
+    await slidePages(expandsCard ? null : direction, () => {
+        if (routeId !== currentRouteId) return;
+        main.querySelectorAll('.reader-content img[src^="blob:"]').forEach(img => URL.revokeObjectURL(img.src));
+        main.innerHTML = content;
+        if (page === 'title') window.scrollTo(0, 0);
+        // Keep subsequent network requests outside the frozen snapshot interval.
+        rendering = renderPage(main, page, params, routeId, skipAnimation, localManga);
+        if (direction && page !== 'title' && page !== 'reader') window.scrollTo(0, transitionManager.getScrollPosition(page));
+    });
+    return rendering;
+}
+
+async function renderPage(main, page, params, routeId, skipAnimation, localManga) {
     if (page === 'home') {
+        community(main);
         const allManga = getAllManga();
 
         // 1. Динамічний Hero Crossfade Слайдер
@@ -151,7 +151,7 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
             }).join('');
         }
 
-        // 4. Лідери оновлень тижня (+X розділів за тиждень)
+        // 4. Лідери оновлень тижня
         const leadersContainer = main.querySelector('#weekly-leaders-list');
         if (leadersContainer) {
             let maxUpdate = 0;
@@ -185,29 +185,25 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
             leaders.sort((a, b) => b.count - a.count || b.latestUpdate - a.latestUpdate);
             const top5 = leaders.slice(0, 5);
 
-            const formatAddedChapters = (cnt) => {
-                const mod10 = cnt % 10;
-                const mod100 = cnt % 100;
-                if (mod10 === 1 && mod100 !== 11) return `+${cnt} розділ за тиждень`;
-                if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return `+${cnt} розділи за тиждень`;
-                return `+${cnt} розділів за тиждень`;
-            };
-
             leadersContainer.innerHTML = top5.map((item, index) => {
                 const m = item.manga;
                 return `
                     <li>
                         <a href="${m.pageUrl}" class="leader-item">
+                            <img class="leader-cover" src="${m.backgroundImage || getEffectiveCover(m)}" alt="" loading="lazy">
                             <span class="leader-rank">${index + 1}</span>
-                            <img src="${getEffectiveCover(m)}" class="leader-thumb" alt="${m.title}" loading="lazy">
-                            <div class="leader-info">
-                                <h4>${m.title}</h4>
-                                <span class="leader-chapters-badge">${formatAddedChapters(item.count)}</span>
-                            </div>
+                            <span class="leader-title">${m.title}</span>
                         </a>
                     </li>
                 `;
             }).join('');
+            leadersContainer.querySelectorAll('.leader-cover').forEach((image, index) => {
+                const fallback = getEffectiveCover(top5[index].manga);
+                image.onerror = () => {
+                    if (fallback && image.getAttribute('src') !== fallback) image.src = fallback;
+                    else image.remove();
+                };
+            });
         }
 
         // 5. Компактна статистика (Тайтли та Розділи)
@@ -251,6 +247,13 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
         }
 
         if (manga) {
+            const comments = main.querySelector('#comments');
+            reportError(comments, manga);
+            const openDiscussion = () => mountFeed(comments.querySelector('#discussion, #giscus-container'), 't:' + manga.id);
+            setupTabs(tab => { if (tab === 'comments') openDiscussion(); });
+            if (params.get('tab') === 'comments') main.querySelector('[data-tab="comments"]')?.click();
+            showEdition(main, manga);
+            openDiscussion();
             // 1. Попереднє заповнення відомими даними для миттєвої анімації
             let currentCoverUrl = getEffectiveCover(manga);
 
@@ -325,7 +328,9 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
             const detailsPromise = fetchMangaDetails(mangaId);
 
             // Очікуємо завершення польоту обкладинки, щоб важкий рендеринг розділів не спричиняв фризів
-            await Promise.all([expansionPromise, detailsPromise]);
+            await Promise.all([expansionPromise, detailsPromise.catch(() => {
+                if (routeId === currentRouteId) main.querySelector('.chapter-list')?.prepend('Нові розділи тимчасово недоступні. Оновіть сторінку.');
+            })]);
             if (routeId !== currentRouteId) return;
             manga = getMangaById(mangaId);
             if (metaInfo) {
@@ -433,15 +438,6 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
                     showBookmarkModal(manga.id, () => updateBookmarkButton(manga.id));
                 });
             }
-            setupTabs((tab) => {
-                if (tab === 'comments') {
-                    loadGiscusForPage('title', mangaId);
-                }
-            });
-            if (main.querySelector('.tab-link[data-tab="comments"]')?.classList.contains('active')) {
-                loadGiscusForPage('title', mangaId);
-            }
-
             if (window.lucide) {
                 lucide.createIcons();
             }
@@ -450,6 +446,9 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
         }
     } else if (page === 'cabinet') {
         initBackup();
+        account(main);
+        const profile = main.querySelector('.profile-card');
+        import('./publisher.js').then(({ mountPublisher }) => mountPublisher(profile));
         setupTabs((tab) => {
             if (tab === 'history') {
                 renderCabinetHistory(main);
@@ -470,6 +469,7 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
         }
 
         // Ініціалізація клікера
+        initSnowSettings();
         await initClicker();
         
         // Рендеринг історії читання
@@ -477,10 +477,15 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
 
     } else if (page === 'reader') {
         const mangaId = params.get('mangaId');
-        await fetchMangaDetails(mangaId);
         const chapterIdParam = parseFloat(params.get('chapterId'));
-        const manga = getMangaById(mangaId);
-        let chapter = manga?.chapters.find(ch => ch.chapter === chapterIdParam);
+        const manga = localManga || getMangaById(mangaId);
+        const entry = params.get('entry');
+        let chapter = manga?.chapters.find(ch => localManga
+            ? ch.id === chapterIdParam
+            : ch.chapter === chapterIdParam && (!entry || String(ch.id) === entry));
+        const chapterLink = ch => localManga
+            ? `#reader?offline=1&mangaId=${manga.id}&chapterId=${ch.id}`
+            : `#reader?mangaId=${manga.slug || manga.id}&chapterId=${ch.chapter}&entry=${ch.id}`;
 
         // Fallback for old links where chapterId was the internal id
         if (!chapter && manga) {
@@ -488,6 +493,7 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
         }
 
         if (manga && chapter) {
+            if (!localManga) reportError(main.querySelector('.comments-section'), manga, chapter);
             if (chapter.externalUrl) {
                 window.location.replace(chapter.externalUrl);
                 return;
@@ -496,9 +502,9 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
             window.scrollTo(0, 0);
 
             // Using numeric IDs for history tracking internally with chapter metadata
-            addChapterToHistory(manga.id, chapter.id, chapter.chapter, chapter.volume);
+            if (manga.id > 0) addChapterToHistory(manga.id, chapter.id, chapter.chapter, chapter.volume);
 
-            main.querySelector('.back-button').href = `#title?id=${manga.slug || manga.id}`;
+            main.querySelector('.back-button').href = localManga ? './offline.html' : `#title?id=${manga.slug || manga.id}`;
             main.querySelector('.chapter-title').textContent = `Том ${chapter.volume}, Розділ ${chapter.chapter}${chapter.title ? `: ${chapter.title}` : ''}`;
             
             const teamInfoEl = main.querySelector('.reader-team-info');
@@ -534,9 +540,10 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
                 readerContent.classList.add('novel-view');
             } else if (chapter.pages) {
                 // Manga content
-                const preloadCount = settings.preloadImages || 3;
+                const preloadCount = settings.preloadImages ?? 3;
                 
                 readerContent.innerHTML = chapter.pages.map((pageUrl, index) => {
+                    if (localManga) pageUrl = URL.createObjectURL(pageUrl);
                     const lazyAttr = index < preloadCount ? '' : 'loading="lazy"';
                     const fetchPriority = index === 0 ? 'fetchpriority="high"' : '';
                     return `
@@ -572,7 +579,7 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
                 // Dynamic tap to scroll on reader content
                 readerContentWrapper.addEventListener('click', (e) => {
                     // Check current settings dynamically
-                    const currentSettings = JSON.parse(localStorage.getItem('reader-settings') || '{}');
+                    const currentSettings = getReaderSettings();
                     const tapEnabled = currentSettings.tapToScroll ?? true;
                     // Get current mode directly from DOM class or settings
                     const mode = currentSettings.mangaReadingMode || 'horizontal-ltr';
@@ -585,18 +592,12 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
                     const rect = readerContentWrapper.getBoundingClientRect();
                     const x = e.clientX - rect.left;
                     
-                    const scrollContent = (direction) => {
-                        const amount = direction === 'left' ? -readerContent.clientWidth : readerContent.clientWidth;
-                        readerContent.scrollBy({ left: amount, behavior: 'smooth' });
-                    };
-
-                    if (x < rect.width * 0.3) {
-                        if (mode === 'horizontal-ltr') scrollContent('left');
-                        else scrollContent('right');
-                    } else if (x > rect.width * 0.7) {
-                        if (mode === 'horizontal-ltr') scrollContent('right');
-                        else scrollContent('left');
-                    }
+                    // The flex direction already places RTL pages to the left.
+                    const step = x < rect.width * .3 ? -1 : x > rect.width * .7 ? 1 : 0;
+                    if (step) readerContent.scrollBy({
+                        left: step * readerContent.clientWidth,
+                        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+                    });
                 });
             }
 
@@ -605,7 +606,7 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
             const prevBtn = main.querySelector('.prev-chapter-btn');
             if (chapterIndex > 0) {
                 const prevChapter = manga.chapters[chapterIndex - 1];
-                prevBtn.href = `#reader?mangaId=${manga.slug || manga.id}&chapterId=${prevChapter.chapter}`;
+                prevBtn.href = chapterLink(prevChapter);
                 prevBtn.style.display = 'inline-flex';
             } else {
                  prevBtn.style.display = 'none';
@@ -614,13 +615,13 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
             const nextBtn = main.querySelector('.next-chapter-btn');
             if (chapterIndex < manga.chapters.length - 1) {
                 const nextChapter = manga.chapters[chapterIndex + 1];
-                nextBtn.href = `#reader?mangaId=${manga.slug || manga.id}&chapterId=${nextChapter.chapter}`;
+                nextBtn.href = chapterLink(nextChapter);
                 nextBtn.style.display = 'inline-flex';
             } else {
                 nextBtn.style.display = 'none';
             }
 
-            main.querySelector('.home-btn').href = `#title?id=${manga.slug || manga.id}`;
+            main.querySelector('.home-btn').href = localManga ? './offline.html' : `#title?id=${manga.slug || manga.id}`;
 
             const appHeader = document.querySelector('app-header');
             if (appHeader) {
@@ -628,19 +629,19 @@ async function loadPage(page, params, routeId, skipAnimation = false) {
             }
 
             // Ліниве завантаження коментарів за допомогою IntersectionObserver
-            const commentsContainer = main.querySelector('#giscus-container');
+            const commentsContainer = !localManga && main.querySelector('#discussion');
             if (commentsContainer) {
                 if ('IntersectionObserver' in window) {
                     const observer = new IntersectionObserver((entries, obs) => {
                         if (entries[0].isIntersecting) {
                             obs.disconnect();
-                            loadGiscusForPage('reader', mangaId, chapter?.id);
+                            mountFeed(commentsContainer, 't:' + manga.id + ':c:' + chapter.id);
                         }
                     }, { rootMargin: '300px' });
                     observer.observe(commentsContainer);
                 } else {
                     setTimeout(() => {
-                        loadGiscusForPage('reader', mangaId, chapter?.id);
+                        mountFeed(commentsContainer, 't:' + manga.id + ':c:' + chapter.id);
                     }, 2000);
                 }
             }
@@ -745,19 +746,10 @@ function setupCabinetBookmarks() {
     }
 }
 
-function pluralizeTitles(count) {
-    const abs = Math.abs(count) % 100;
-    const rem = abs % 10;
-    if (abs > 10 && abs < 20) return 'тайтлів';
-    if (rem > 1 && rem < 5) return 'тайтли';
-    if (rem === 1) return 'тайтл';
-    return 'тайтлів';
-}
 
 async function renderCabinetHistory(main) {
     const historyContainer = main.querySelector('#history-items-container');
     const emptyHistoryMsg = main.querySelector('#empty-history-message');
-    const countBadge = main.querySelector('#history-count-badge');
     const clearBtn = main.querySelector('#clear-history-btn');
 
     if (!historyContainer) return;
@@ -766,7 +758,6 @@ async function renderCabinetHistory(main) {
     if (!rawHistory || rawHistory.length === 0) {
         historyContainer.innerHTML = '';
         if (emptyHistoryMsg) emptyHistoryMsg.style.display = 'block';
-        if (countBadge) countBadge.style.display = 'none';
         if (clearBtn) clearBtn.style.display = 'none';
         return;
     }
@@ -779,12 +770,10 @@ async function renderCabinetHistory(main) {
             mangaMap.set(item.mangaId, {
                 mangaId: item.mangaId,
                 latestItem: item,
-                allReadChapterIds: new Set([item.chapterId]),
                 latestTimestamp: item.timestamp || new Date().toISOString()
             });
         } else {
             const entry = mangaMap.get(item.mangaId);
-            entry.allReadChapterIds.add(item.chapterId);
             if (new Date(item.timestamp) > new Date(entry.latestTimestamp)) {
                 entry.latestTimestamp = item.timestamp;
                 entry.latestItem = item;
@@ -798,7 +787,6 @@ async function renderCabinetHistory(main) {
     if (titleEntries.length === 0) {
         historyContainer.innerHTML = '';
         if (emptyHistoryMsg) emptyHistoryMsg.style.display = 'block';
-        if (countBadge) countBadge.style.display = 'none';
         if (clearBtn) clearBtn.style.display = 'none';
         return;
     }
@@ -824,64 +812,23 @@ async function renderCabinetHistory(main) {
         }
 
         const chapterLabel = chapter ? `Том ${chapter.volume}, Розділ ${chapter.chapter}` : 'Почати читання';
-        const chapterTitle = chapter?.title ? `: ${chapter.title}` : '';
         const continueChapter = chapter ? chapter.chapter : (manga.chapters?.[0]?.chapter || 1);
 
-        // Прогрес читання
-        const totalCount = manga.chapters?.length || 1;
-        const readCount = manga.chapters
-            ? manga.chapters.filter(c => isChapterRead(manga.id, c.id)).length
-            : entry.allReadChapterIds.size;
-        const pct = Math.min(100, Math.max(1, Math.round((readCount / totalCount) * 100)));
-
         return `
-            <div class="history-card" data-manga-id="${manga.id}">
-                <div class="history-card-left">
-                    <div class="history-card-cover">
-                        <a href="#title?id=${manga.slug || manga.id}" title="${manga.title}">
-                            <img src="${getEffectiveCover(manga)}" alt="${manga.title}" loading="lazy">
-                        </a>
-                    </div>
+            <div class="history-row">
+                <div class="history-card" data-manga-id="${manga.id}">
+                    <img class="history-card-cover" src="${getEffectiveCover(manga)}" alt="" loading="lazy">
                     <div class="history-card-body">
-                        <div class="history-card-meta">
-                            <span class="history-tag history-type-tag">${manga.type || 'Манґа'}</span>
-                            ${manga.status ? `<span class="history-tag ${getStatusClass(manga.status)}">${manga.status}</span>` : ''}
-                            <span class="history-card-time" title="Час останнього читання">
-                                <i data-lucide="clock" class="history-icon-mini"></i>
-                                ${timeAgo(entry.latestTimestamp)}
-                            </span>
-                        </div>
                         <h3 class="history-card-title">
                             <a href="#title?id=${manga.slug || manga.id}">${manga.title}</a>
                         </h3>
-                        <div class="history-card-chapter-info">
-                            <span class="history-chapter-pill">
-                                <i data-lucide="bookmark" class="history-icon-mini"></i>
-                                <span>${chapterLabel}</span>
-                            </span>
-                            ${chapterTitle ? `<span class="history-chapter-title-text" title="${chapterTitle}">${chapterTitle}</span>` : ''}
-                        </div>
-                        <div class="history-card-progress">
-                            <div class="history-progress-header">
-                                <span>Прогрес читання</span>
-                                <span class="history-progress-val">${readCount} з ${totalCount} (${pct}%)</span>
-                            </div>
-                            <div class="history-progress-track">
-                                <div class="history-progress-fill" style="width: ${pct}%"></div>
-                            </div>
-                        </div>
+                        <a class="history-btn-resume" href="#reader?mangaId=${manga.slug || manga.id}&chapterId=${continueChapter}" title="Продовжити читання">${chapterLabel}</a>
                     </div>
+                    <span class="history-card-time">${timeAgo(entry.latestTimestamp)}</span>
                 </div>
-                <div class="history-card-actions">
-                    <a href="#reader?mangaId=${manga.slug || manga.id}&chapterId=${continueChapter}" 
-                       class="button button-primary history-btn-resume" title="Продовжити читання">
-                        <i data-lucide="book-open"></i>
-                        <span>Продовжити</span>
-                    </a>
-                    <button class="history-btn-remove" data-manga-id="${manga.id}" title="Видалити тайтл з історії">
-                        <i data-lucide="trash-2"></i>
-                    </button>
-                </div>
+                <button class="history-btn-remove" data-manga-id="${manga.id}" title="Видалити тайтл з історії" aria-label="Видалити тайтл з історії">
+                    <i data-lucide="trash-2"></i>
+                </button>
             </div>
         `;
     }).filter(Boolean).join('');
@@ -889,17 +836,13 @@ async function renderCabinetHistory(main) {
     if (!cardsHtml) {
         historyContainer.innerHTML = '';
         if (emptyHistoryMsg) emptyHistoryMsg.style.display = 'block';
-        if (countBadge) countBadge.style.display = 'none';
         if (clearBtn) clearBtn.style.display = 'none';
         return;
     }
 
     historyContainer.innerHTML = cardsHtml;
+    enableListSwipes(historyContainer, { history: true });
     if (emptyHistoryMsg) emptyHistoryMsg.style.display = 'none';
-    if (countBadge) {
-        countBadge.textContent = `${titleEntries.length} ${pluralizeTitles(titleEntries.length)}`;
-        countBadge.style.display = 'inline-block';
-    }
     if (clearBtn) {
         clearBtn.style.display = 'inline-flex';
         clearBtn.onclick = async () => {
@@ -917,7 +860,8 @@ async function renderCabinetHistory(main) {
             e.preventDefault();
             e.stopPropagation();
             const mangaId = parseInt(btn.dataset.mangaId);
-            const card = btn.closest('.history-card');
+            const card = btn.closest('.history-row');
+            btn.disabled = true;
             if (card) {
                 card.classList.add('removing');
                 setTimeout(async () => {
@@ -941,6 +885,10 @@ let previousPageName = null;
 
 export async function handleNavigation() {
     const routeId = ++currentRouteId;
+    // Keep relative assets and hash navigation at the site root.
+    if (/\/read-\d+-\d+\.html$/.test(location.pathname)) {
+        history.replaceState(history.state, '', './' + location.hash);
+    }
     const hash = window.location.hash.substring(1);
     const [page, query] = hash.split('?');
     const params = new URLSearchParams(query);
@@ -953,6 +901,8 @@ export async function handleNavigation() {
     
     const main = document.querySelector('main');
     
+    const direction = beginNavigation(previousPageName, pageName);
+
     if (routes[pageName]) {
         const origin = transitionManager.getOrigin();
         const isBackFromTitle = previousPageName === 'title' && pageName !== 'title' && origin && origin.route === pageName;
@@ -976,23 +926,10 @@ export async function handleNavigation() {
                 transitionManager.saveScrollPosition(previousPageName);
             }
 
-            // Якщо виходимо з тайтлу на іншу сторінку — плавно гасимо тайтл для плавного кросфейду
-            if (previousPageName === 'title' && pageName !== 'title') {
-                const titlePageEl = main?.querySelector('.title-page');
-                const bgImageEl = main?.querySelector('#background-image');
-                if (titlePageEl) titlePageEl.classList.add('title-page-exit');
-                if (bgImageEl) {
-                    bgImageEl.style.transition = 'opacity 0.16s ease';
-                    bgImageEl.style.opacity = '0';
-                }
-                await new Promise(r => setTimeout(r, 140));
-                if (routeId !== currentRouteId) return;
-            }
-
-            await loadPage(pageName, params, routeId, false);
+            await loadPage(pageName, params, routeId, false, direction);
             if (routeId !== currentRouteId) return; // Abort if navigation changed
 
-            if (pageName !== 'title') {
+            if (pageName !== 'title' && pageName !== 'reader') {
                 const savedScroll = transitionManager.getScrollPosition(pageName);
                 if (savedScroll > 0) {
                     window.scrollTo(0, savedScroll);
@@ -1002,6 +939,7 @@ export async function handleNavigation() {
             }
         }
 
+        if (routeId !== currentRouteId) return;
         previousPageName = pageName;
 
         // Dynamic page title for SEO and browser tabs
@@ -1047,11 +985,11 @@ export async function handleNavigation() {
         }
     } else {
         previousPageName = pageName;
-        await showNotFoundPage();
+        await showNotFoundPage(direction);
     }
 }
 
-async function showNotFoundPage() {
+async function showNotFoundPage(direction) {
     const main = document.querySelector('main');
     try {
         const response = await fetch('404.html');
@@ -1062,12 +1000,8 @@ async function showNotFoundPage() {
         const doc = parser.parseFromString(html, 'text/html');
         const notFoundContent = doc.querySelector('.not-found-container');
         
-        main.innerHTML = ''; // Очищуємо main
-        if(notFoundContent) {
-            main.appendChild(notFoundContent);
-        } else {
-            throw new Error('Content for 404 page not found in 404.html');
-        }
+        if (!notFoundContent) throw new Error('Content for 404 page not found in 404.html');
+        await slidePages(direction, () => main.replaceChildren(notFoundContent));
         document.title = "404 - Сторінку не знайдено";
 
     } catch (error) {

@@ -1,3 +1,4 @@
+import { matchesTitle } from './editions.js';
 function getStatusClass(status) {
     switch (status) {
         case 'Виходить': return 'status-ongoing';
@@ -371,19 +372,10 @@ export class AppHeader extends HTMLElement {
         const searchInput = shadow.getElementById('header-search-input');
         const searchClear = shadow.getElementById('header-search-clear');
         const searchPopover = shadow.getElementById('header-search-popover');
-        let searchDataCache = null;
-
         const loadSearchData = async () => {
-            if (searchDataCache) return searchDataCache;
-            try {
-                const res = await fetch('api/manga-list.json');
-                if (res.ok) {
-                    searchDataCache = await res.json();
-                }
-            } catch (e) {
-                console.error(e);
-            }
-            return searchDataCache || [];
+            const { loadMangaData, getAllManga } = await import('../data-manager.js');
+            try { await loadMangaData(); } catch { return []; }
+            return getAllManga();
         };
 
         const renderSuggestions = (query, list) => {
@@ -404,7 +396,7 @@ export class AppHeader extends HTMLElement {
                 `;
             } else {
                 const filtered = list.filter(m => 
-                    m.title.toLowerCase().includes(query.toLowerCase())
+                    matchesTitle(m, query)
                 ).slice(0, 5);
 
                 if (filtered.length === 0) {

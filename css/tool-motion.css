@@ -1,0 +1,42 @@
+/* A tool opens like a sheet of paper. Keep the reader's horizontal slide separate. */
+@media (prefers-reduced-motion: no-preference) {
+    :root[data-tool-motion]::view-transition-group(page-seam) {
+        display: none;
+    }
+
+    :root[data-tool-motion]::view-transition-image-pair(root) {
+        background: color-mix(in srgb, var(--accent-color) 25%, var(--background-dark));
+    }
+
+    :root[data-tool-motion]::view-transition-old(root),
+    :root[data-tool-motion]::view-transition-new(root) {
+        mix-blend-mode: normal;
+        transform-origin: center;
+        animation: tool-recede 460ms ease-out both;
+    }
+
+    :root[data-tool-motion="open"]::view-transition-new(root) {
+        animation: tool-unfold 560ms cubic-bezier(.34, 0, .24, 1) both;
+    }
+
+    :root[data-tool-motion="close"]::view-transition-old(root) {
+        z-index: 1;
+        animation: tool-unfold 410ms cubic-bezier(.65, 0, .8, 1) reverse both;
+    }
+
+    :root[data-tool-motion="close"]::view-transition-new(root) {
+        animation-direction: reverse;
+    }
+}
+
+@keyframes tool-unfold {
+    0% { clip-path: inset(5% 42% 85% round 6rem); transform: rotate(-4deg); opacity: 0; }
+    18% { opacity: 1; }
+    68% { clip-path: inset(1% 1.5% round 3rem); transform: rotate(.6deg); }
+    100% { clip-path: inset(0 round 0); transform: rotate(0); }
+}
+
+@keyframes tool-recede {
+    from { transform: scale(1); opacity: 1; }
+    to { transform: scale(.93); opacity: .32; }
+}

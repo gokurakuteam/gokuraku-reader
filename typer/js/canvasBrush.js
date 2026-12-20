@@ -5,9 +5,17 @@ Object.assign(window.CanvasStrip, {
 
   bindBrushEvents() {
     const canvas = this.canvas;
+    const mode = document.getElementById('brush-mode');
+    const color = document.getElementById('brush-color');
+    mode.onchange = () => {
+      color.disabled = mode.value !== 'color';
+      this.setTool('brush');
+    };
+    color.oninput = () => this.setTool('brush');
     canvas.addEventListener('pointerdown', e => {
       if (!e.isPrimary || e.button !== 0 || this.dragState || this.spacePressed ||
           AppState.showingOriginal || AppState.activeTool !== 'brush') return;
+      if (mode.value === 'ai' && this.inpainting) return this.activity('Дочекайтесь попереднього мазка ШІ',true);
       const rect = canvas.getBoundingClientRect();
       const world = this.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
       const page = AppState.getPageAtPoint(world.x, world.y);
@@ -21,22 +29,34 @@ Object.assign(window.CanvasStrip, {
       this.hideContextMenu();
       if (this.editingItem) this.closeInlineEditor();
       canvas.setPointerCapture(e.pointerId);
-      this.dragState = { mode: 'brush', pointerId: e.pointerId, page, size: this.getBrushSize(), points: [] };
+      this.dragState = { mode: 'brush', kind:mode.value, color:color.value, pointerId: e.pointerId, page, size: this.getBrushSize(), points: [] };
       this.addBrushSamples(e);
     });
 
     canvas.addEventListener('pointermove', e => {
       if (this.dragState?.mode === 'brush' && this.dragState.pointerId === e.pointerId) this.addBrushSamples(e);
     });
-    canvas.addEventListener('pointerup', e => {
+    canvas.addEventListener('pointerup', async e => {
       if (this.dragState?.mode !== 'brush' || this.dragState.pointerId !== e.pointerId) return;
       this.addBrushSamples(e);
-      const { page } = this.dragState;
+      const { page,kind } = this.dragState;
       const patch = this.renderBrushPatch(this.dragState);
       this.cancelBrushStroke();
       if (!patch || AppState.getPageById(page.id) !== page) return;
 
       const { canvas: image, x, y } = patch;
+      if (kind === 'ai') {
+        this.inpainting = true;
+        this.activity('ШІ обробляє фрагмент…');
+        try {
+          await this.inpaintPatch(page,image,x,y);
+          if (AppState.getPageById(page.id) !== page) return;
+          this.activity('ШІ завершив обробку',true);
+        } catch (error) {
+          this.activity('ШІ не змінив скан',true);
+          return AppDialogs.alert(error.message);
+        } finally { this.inpainting = false; }
+      }
       const item = this.createDefaultItem('png', page.id, x, y, image.width, image.height);
       item.pngDataUrl = image.toDataURL();
       item.pngImg = image;
@@ -45,6 +65,7 @@ Object.assign(window.CanvasStrip, {
       const index = AppState.items.findIndex(entry => !entry.brushStroke);
       AppState.items.splice(index < 0 ? AppState.items.length : index, 0, item);
       this.markProjectChanged();
+      this.requestRender();
     });
 
     for (const event of ['pointercancel', 'lostpointercapture']) {
@@ -106,6 +127,7 @@ Object.assign(window.CanvasStrip, {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.save();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = ctx.strokeStyle = stroke.kind === 'ai' ? '#e348a0' : stroke.color;
     ctx.translate(-x, -y);
     ctx.beginPath();
     if (points.length === 1) {
@@ -126,6 +148,7 @@ Object.assign(window.CanvasStrip, {
 
     ctx.restore();
 
+    if (stroke.kind !== 'local') return stroke.patch = {canvas,x,y};
     const mask = ctx.getImageData(0, 0, canvas.width, canvas.height);
     this.fillBrushMask(stroke, mask, x, y);
     ctx.putImageData(mask, 0, 0);
@@ -208,3 +231,37 @@ Object.assign(window.CanvasStrip, {
     if (patch) ctx.drawImage(patch.canvas, patch.x + (stroke.page.xOffset || 0), patch.y + stroke.page.yOffset);
   }
 });
+
+CanvasStrip.inpaintPatch = async function(page,patch,x,y) {
+  const left = Math.max(0,x-96), top = Math.max(0,y-96);
+  const crop = document.createElement('canvas');
+  crop.width = Math.min(page.width,x+patch.width+96)-left;
+  crop.height = Math.min(page.height,y+patch.height+96)-top;
+  const ctx = crop.getContext('2d');
+  ctx.drawImage(page.cleanImg,-left,-top);
+  for (const layer of AppState.items) {
+    if (layer.pageId === page.id && layer.brushStroke && layer.pngImg)
+      ctx.drawImage(layer.pngImg,layer.x-left,layer.y-top,layer.w,layer.h);
+  }
+  const image = crop.toDataURL();
+  ctx.clearRect(0,0,crop.width,crop.height);
+  ctx.drawImage(patch,x-left,y-top);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,crop.width,crop.height);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0,0,crop.width,crop.height);
+  const response = await fetch('https://sanster-iopaint-lama.hf.space/api/v1/inpaint',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({image,mask:crop.toDataURL()}),signal:AbortSignal.timeout(180000)
+  });
+  if (!response.ok) throw new Error('Помилка ШІ · HTTP ' + response.status);
+  const result = await createImageBitmap(await response.blob());
+  try {
+    if (result.width !== crop.width || result.height !== crop.height) throw new Error('Невірний розмір відповіді ШІ');
+    const paint = patch.getContext('2d');
+    paint.globalCompositeOperation = 'source-in';
+    paint.drawImage(result,left-x,top-y);
+  } finally { result.close(); }
+};

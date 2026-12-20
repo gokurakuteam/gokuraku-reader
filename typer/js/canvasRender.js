@@ -120,7 +120,8 @@ Object.assign(window.CanvasStrip, {
         brushPreview = null;
       }
       const g = this.getItemGlobalRect(item);
-      if (g.y + g.h < viewTop || g.y > viewBottom) continue;
+      const bleed = item.effects ? 1.4*item.w + 4*item.h : 0;
+      if (g.y + g.h + bleed < viewTop || g.y - bleed > viewBottom) continue;
 
       ctx.save();
       ctx.translate(g.cx, g.cy);
@@ -176,7 +177,7 @@ Object.assign(window.CanvasStrip, {
     ctx.restore();
   },
 
-  renderStyledText(ctx, item) {
+  paintText(ctx, item) {
     const st = item.style || {};
     const fontSize = st.fontSize || 42;
     const lh = fontSize * Math.max(1.1, st.lineHeight || 1.2);
@@ -207,7 +208,10 @@ Object.assign(window.CanvasStrip, {
     }
 
     if (st.useGradient) {
-      const grad = ctx.createLinearGradient(0, -totalH / 2, 0, totalH / 2);
+      const rad=(st.gradientAngle??90)*Math.PI/180;
+      const dx=Math.cos(rad),dy=Math.sin(rad);
+      const half=(Math.abs(dx)*Math.max(...placements.map(p=>p.width))+Math.abs(dy)*totalH)/2;
+      const grad = ctx.createLinearGradient(-dx*half,-dy*half,dx*half,dy*half);
       grad.addColorStop(0, st.fillColor || '#000000');
       grad.addColorStop(1, st.gradColor2 || '#ff0055');
       ctx.fillStyle = grad;

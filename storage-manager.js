@@ -1,10 +1,10 @@
+import { THEME_KEY, THEME_MODE_KEY } from './js/theme.js';
+export { getSavedThemeId, getThemeMode } from './js/theme.js';
 import { getMangaById } from './data-manager.js';
 
 const BOOKMARKS_KEY = 'mangaBookmarks';
 const HISTORY_KEY = 'mangaHistory';
 const CLICKER_KEY = 'gokuClickerData';
-const THEME_KEY = 'gokuActiveThemeId';
-const THEME_MODE_KEY = 'gokuThemeMode'; // 'light', 'dark', 'system'
 const SELECTED_COVER_KEY = 'gokuSelectedCover';
 
 let cachedBookmarks = null;
@@ -233,22 +233,18 @@ export function getClickerData() {
     const defaultData = {
         coins: 0,
         clickCount: 0,
-        unlockedCharacters: ['char_1'], // ID відкритого персонажа
-        unlockedSkins: ['skin_1_default'], // ID відкритого скіна
-        activeSkinId: 'skin_1_default',
-        activeCharacterId: 'char_1',
-        unlockedThemes: ['theme_neon_green'],
-        activeThemeId: 'theme_neon_green'
+        unlockedCharacters: ['yugun', 'kyungbin', 'jang', 'mirye'], // ID відкритого персонажа
+        unlockedSkins: ['yugun_default', 'kyungbin_default', 'jang_default', 'mirye_default'], // ID відкритого скіна
+        activeSkinId: 'yugun_default',
+        activeCharacterId: 'yugun',
+        unlockedThemes: ['theme_gokuraku', 'theme_old_style'],
+        activeThemeId: 'theme_gokuraku'
     };
     
     if (!data) return defaultData;
     
     try {
         const parsed = JSON.parse(data);
-        // Migration for old data structure
-        if (parsed.unlockedChibiks) {
-            return defaultData; // Reset if structure changed significantly
-        }
         return { ...defaultData, ...parsed };
     } catch (e) {
         return defaultData;
@@ -266,16 +262,8 @@ export function saveThemeId(themeId) {
     saveClickerData(clickerData);
 }
 
-export function getSavedThemeId() {
-    return localStorage.getItem(THEME_KEY) || 'theme_neon_green';
-}
-
 export function saveThemeMode(mode) {
     localStorage.setItem(THEME_MODE_KEY, mode);
-}
-
-export function getThemeMode() {
-    return localStorage.getItem(THEME_MODE_KEY) || 'system';
 }
 
 // --- Reader Settings ---
@@ -343,19 +331,13 @@ export function getAutoCover(manga) {
     const history = getHistory();
     const mangaHistory = history.filter(item => String(item.mangaId) === String(manga.id) || (manga.slug && item.mangaId === manga.slug));
 
-    if (mangaHistory.length > 0 && chapters.length > 0) {
-        let maxReadVol = -1;
-        for (const h of mangaHistory) {
-            const ch = chapters.find(c => String(c.id) === String(h.chapterId) || String(c.chapter) === String(h.chapterId));
-            if (ch && ch.volume !== undefined && ch.volume !== null) {
-                const v = parseFloat(ch.volume);
-                if (!isNaN(v) && v > maxReadVol) {
-                    maxReadVol = v;
-                }
-            }
-        }
-        if (maxReadVol > 0) {
-            targetVol = maxReadVol;
+    for (const h of mangaHistory) {
+        const ch = chapters.find(c => String(c.id) === String(h.chapterId))
+            || chapters.find(c => String(c.chapter) === String(h.chapterId));
+        const volume = ch?.volume ?? h.volumeNumber;
+        if (volume != null && Number.isFinite(Number(volume))) {
+            targetVol = Number(volume);
+            break;
         }
     }
 

@@ -1,4 +1,4 @@
-import { getMangaById } from '../data-manager.js';
+import { getAllManga } from '../data-manager.js';
 import { getEffectiveCover } from '../storage-manager.js';
 
 let currentHeroIndex = 0;
@@ -6,6 +6,20 @@ let heroTimer = null;
 let heroSlides = [];
 let heroThumbs = [];
 let heroPills = [];
+let paused = false;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function loadArt(image, primary, fallback) {
+    const urls = [...new Set([primary, fallback].filter(Boolean))];
+    function tryNext() {
+        const url = urls.shift();
+        if (url) image.src = url;
+        else image.remove();
+    }
+    image.onerror = tryNext;
+    image.onload = () => image.classList.add('loaded');
+    tryNext();
+}
 
 // Індивідуальні focal points (objectPosition) для ідеального фокусування на персонажах
 const FOCAL_POINTS = {
@@ -34,16 +48,22 @@ function switchSlide(index) {
     currentHeroIndex = (index + total) % total;
 
     heroSlides.forEach((slide, i) => {
+        slide.inert = i !== currentHeroIndex;
         slide.classList.toggle('active', i === currentHeroIndex);
     });
 
     heroThumbs.forEach((thumb, i) => {
+        thumb.setAttribute('aria-pressed', i === currentHeroIndex);
         thumb.classList.toggle('active', i === currentHeroIndex);
     });
 
     heroPills.forEach((pill, i) => {
+        pill.setAttribute('aria-pressed', i === currentHeroIndex);
         pill.classList.toggle('active', i === currentHeroIndex);
     });
+
+    const position = document.querySelector('.hero-position');
+    if (position) position.textContent = `${currentHeroIndex + 1} / ${total}`;
 
     // Плавне горизонтальне прокручування ЛИШЕ всередині контейнера пігулок (без стрибків сторінки наверх!)
     const mobileSwitcher = document.querySelector('.mobile-hero-switcher');
@@ -54,13 +74,17 @@ function switchSlide(index) {
         const containerWidth = mobileSwitcher.clientWidth;
         mobileSwitcher.scrollTo({
             left: pillLeft - (containerWidth / 2) + (pillWidth / 2),
-            behavior: 'smooth'
+            behavior: reducedMotion.matches ? 'instant' : 'smooth'
         });
     }
 }
 
 function resetTimer() {
     if (heroTimer) clearInterval(heroTimer);
+    const hero = document.querySelector('.hero-showcase');
+    if (paused || heroSlides.length < 2 || !hero ||
+        hero.matches(':hover') && matchMedia('(hover: hover)').matches ||
+        hero.querySelector('.hero-content:focus-within')) return;
     heroTimer = setInterval(() => {
         switchSlide(currentHeroIndex + 1);
     }, 8500);
@@ -68,9 +92,7 @@ function resetTimer() {
 
 export async function setupDynamicCarousel() {
     try {
-        const response = await fetch('site-data.json', { cache: 'no-cache' });
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-        const carouselItems = await response.json();
+        const carouselItems = getAllManga().filter(book => book.coverImage);
 
         const slidesContainer = document.querySelector('.hero-slides-container');
         const switcher = document.querySelector('.hero-switcher');
@@ -91,30 +113,30 @@ export async function setupDynamicCarousel() {
         // Відбираємо 5 цікавинок випадковим чином
         const selectedItems = [...carouselItems].sort(() => 0.5 - Math.random()).slice(0, 5);
 
-        selectedItems.forEach((item, index) => {
-            const slugMatch = item.mangaUrl ? item.mangaUrl.match(/id=([^&]+)/) : null;
-            const slug = slugMatch ? slugMatch[1] : null;
-            const manga = slug ? getMangaById(slug) : null;
-
-            const title = manga ? manga.title : (item.caption ? item.caption.split('.')[0] : 'Манґа');
-            const desc = item.caption || item.description || '';
+        selectedItems.forEach((manga, index) => {
+            const { slug, title } = manga;
+            const item = {
+                imageUrl: manga.heroImage || manga.backgroundImage || manga.coverImage,
+                mangaUrl: '#title?id=' + encodeURIComponent(slug)
+            };
+            const desc = manga.heroCaption || manga.genres?.join(' · ') || '';
             const focalPoint = (slug && FOCAL_POINTS[slug]) ? FOCAL_POINTS[slug] : 'center 25%';
             const thumbUrl = manga ? getEffectiveCover(manga) : item.imageUrl;
             const readUrl = (manga && manga.chapters && manga.chapters.length > 0)
-                ? `#reader?mangaId=${manga.slug || manga.id}&chapterId=${manga.chapters[0].chapter}`
+                ? `#reader?mangaId=${encodeURIComponent(slug)}&chapterId=${encodeURIComponent(manga.chapters[0].chapter)}`
                 : item.mangaUrl;
 
             // 1. Слайд у контейнер (окремий DOM шар для безшовного кросфейду)
             const slide = document.createElement('div');
             slide.className = `hero-slide ${index === 0 ? 'active' : ''}`;
             slide.innerHTML = `
-                <img src="${item.imageUrl}" class="hero-banner-img" alt="${title}" style="object-position: ${focalPoint};" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">
+                <img class="hero-banner-img" alt="" style="object-position: ${focalPoint};" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">
                 <div class="hero-overlay"></div>
                 <div class="hero-content">
                     <div class="hero-title-box">
-                        <h2 class="hero-title">${title}</h2>
+                        <h2 class="hero-title"></h2>
                     </div>
-                    <p class="hero-desc">${desc}</p>
+                    <p class="hero-desc"></p>
                     <div class="hero-actions">
                         <a href="${readUrl}" class="btn btn-primary">
                             <i data-lucide="book-open" style="width: 17px; height: 17px;"></i>
@@ -127,15 +149,25 @@ export async function setupDynamicCarousel() {
                     </div>
                 </div>
             `;
+            slide.querySelector('.hero-title').textContent = title;
+            slide.querySelector('.hero-desc').textContent = desc;
+            loadArt(slide.querySelector('img'), item.imageUrl, thumbUrl);
             slidesContainer.appendChild(slide);
             heroSlides.push(slide);
 
             // 2. Десктопна мініатюра
             if (switcher) {
-                const thumb = document.createElement('div');
+                const thumb = document.createElement('button');
+                thumb.type = 'button';
                 thumb.className = `hero-thumb ${index === 0 ? 'active' : ''}`;
                 thumb.title = title;
-                thumb.innerHTML = `<img src="${thumbUrl}" alt="${title}" loading="lazy">`;
+                thumb.setAttribute('aria-label', title);
+                thumb.textContent = title.split(/\s+/).slice(0, 2).map(word => word[0]).join('');
+                const cover = new Image();
+                cover.alt = '';
+                cover.decoding = 'async';
+                thumb.appendChild(cover);
+                loadArt(cover, thumbUrl, item.imageUrl);
                 thumb.addEventListener('click', () => {
                     switchSlide(index);
                     resetTimer();
@@ -146,7 +178,8 @@ export async function setupDynamicCarousel() {
 
             // 3. Мобільна пігулка
             if (mobileSwitcher) {
-                const pill = document.createElement('div');
+                const pill = document.createElement('button');
+                pill.type = 'button';
                 pill.className = `mobile-thumb-pill ${index === 0 ? 'active' : ''}`;
                 pill.textContent = title;
                 pill.addEventListener('click', () => {
@@ -163,18 +196,24 @@ export async function setupDynamicCarousel() {
             window.lucide.createIcons({ root: slidesContainer });
         }
 
-        // Керування паузою при наведенні
-        const heroSection = document.querySelector('.hero-showcase');
-        if (heroSection) {
-            heroSection.addEventListener('mouseenter', () => {
-                if (heroTimer) clearInterval(heroTimer);
-            });
-            heroSection.addEventListener('mouseleave', () => {
-                resetTimer();
-            });
+        const hero = slidesContainer.closest('.hero-showcase');
+        const playback = hero.querySelector('.hero-playback');
+        paused = reducedMotion.matches;
+        function updatePlayback() {
+            playback.dataset.paused = String(paused);
+            playback.setAttribute('aria-label', paused ? 'Увімкнути автоперемикання' : 'Призупинити автоперемикання');
         }
-
-        currentHeroIndex = 0;
+        playback.hidden = heroSlides.length < 2;
+        playback.onclick = () => {
+            paused = !paused;
+            updatePlayback();
+            resetTimer();
+        };
+        hero.onmouseenter = hero.onmouseleave = resetTimer;
+        hero.onfocusin = resetTimer;
+        hero.onfocusout = () => queueMicrotask(resetTimer);
+        updatePlayback();
+        switchSlide(0);
         resetTimer();
 
     } catch (error) {

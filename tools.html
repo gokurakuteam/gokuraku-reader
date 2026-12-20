@@ -2,6 +2,7 @@
 <html lang="uk" data-theme="dark">
 <head>
     <meta charset="UTF-8">
+    <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Інструменти — Gokuraku</title>
     <link rel="icon" type="image/x-icon" href="icons/icon-256.ico">
@@ -9,15 +10,18 @@
     <!-- Preconnect & Google Fonts (Montserrat) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
     <!-- Gokuraku Master Stylesheets & Tools Styles -->
+    <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/tools.css">
 
+    <link rel="stylesheet" href="css/tool-motion.css?v=2">
+    <script src="js/tool-motion.js?v=2"></script>
     <!-- External Utilities -->
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script defer src="https://unpkg.com/lucide@0.460.0"></script>
+    <script defer src="js/vendor/lucide.min.js"></script>
 
     <!-- Modular Scripts -->
     <script type="module" src="js/tools-common.js"></script>
@@ -34,6 +38,15 @@
                 <i data-lucide="arrow-left" style="width: 18px; height: 18px;"></i>
                 <span>Повернутися</span>
             </a>
+
+            <nav class="editor-links" aria-label="Редактори">
+                <a class="tool-tab" href="cleaner/" target="_self">
+                    <i data-lucide="paintbrush"></i> Клінер
+                </a>
+                <a class="tool-tab" href="typer/" target="_self">
+                    <i data-lucide="type"></i> Тайпер
+                </a>
+            </nav>
 
             <!-- Tool Tabs -->
             <div class="tools-tabs" role="tablist">
@@ -350,122 +363,6 @@
             </div>
         </div>
 
-        <!-- ============================================================== -->
-        <!-- BOTTOM SECTION: РОЗДІЛЕНІ ПОЯСНЕННЯ ДЛЯ ОБРАНОГО ІНСТРУМЕНТУ   -->
-        <!-- ============================================================== -->
-        <section class="tools-info-section">
-            <div class="tools-info-header">
-                <h2>Як працює інструмент</h2>
-                <p>Уся обробка здійснюється локально за допомогою Canvas — ваші файли нікуди не надсилаються і залишаються на пристрої.</p>
-            </div>
-
-            <div class="info-card-container">
-                <!-- Slicer Info Card (Active for Slicer) -->
-                <div id="info-card-slicer" class="info-card active">
-                    <div class="info-card-header">
-                        <i data-lucide="scissors"></i>
-                        <h3 class="info-card-title">Склеювач та нарізувач манґи</h3>
-                    </div>
-                    <ul class="info-feature-list">
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Безшовне склеювання полотна</strong>
-                                Об'єднує розрізнені вертикальні фрагменти в єдине безперервне полотно та розрізає його на охайні сторінки обраної висоти (за замовчуванням 6000px).
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Алгоритм Solid Line (За замовчуванням)</strong>
-                                Сканує рядки пікселів і знаходить 100% чисті горизонтальні фонові лінії між кадрами. Це гарантує ідеальний зріз між фреймами без пошкодження малюнків.
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Алгоритм Hybrid (Складний фон)</strong>
-                                Аналізує варіацію кольору та щільність країв (контурів). Незамінний для вебтунів із градієнтним фоном або спецефектами між кадрами — розріз огинає текст і бабли.
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Допуски відхилення (Мінімум / Максимум)</strong>
-                                Дозволяють алгоритму гнучко зміщувати точку розрізу (наприклад, до -3000px вгору чи +100px вниз), якщо на точній відмітці знаходиться кадр або бабл.
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Формати WebP та JPG</strong>
-                                Рекомендується WebP — він забезпечує зменшення обсягу файлів на 30–50% за збереження ідеальної різкості кириличних шрифтів та тонких ліній малюнка.
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Природна нумерація та ZIP</strong>
-                                Автоматично підтримує природне сортування файлів (01, 02... або мапінг джерел 01-03) і створює готовий чистий ZIP-архів в один клік.
-                            </div>
-                        </li>
-                    </ul>
-                </div>
-
-                <!-- Compressor Info Card (Active for Compressor) -->
-                <div id="info-card-compressor" class="info-card">
-                    <div class="info-card-header">
-                        <i data-lucide="minimize-2"></i>
-                        <h3 class="info-card-title">Стискач сканів</h3>
-                    </div>
-                    <ul class="info-feature-list">
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Навіщо стискати скани?</strong>
-                                Оригінальні скани часто займають по 50–150 МБ на розділ. Оптимізація зменшує розмір до 10–25 МБ, прискорюючи завантаження у читалці у 3–5 разів та заощаджуючи пам'ять.
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Формат AVIF (Надпотужне стиснення)</strong>
-                                Найсучасніший кодек на базі AV1. Забезпечує на 20–40% менший розмір, ніж WebP, за ідентичної візуальної якості. Браузер автоматично перевіряє його підтримку.
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Формат WebP (Золотий стандарт)</strong>
-                                Універсальний вибір — підтримується всіма мобільними пристроями, операційними системами та сучасними сайтами для читання без будь-яких проблем із сумісністю.
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Розумне масштабування ширини</strong>
-                                Скани з роздільністю 2500–3000px мають надлишкову вагу. Зменшення ширини до 1400–1600px пропорційно заощаджує до 70–80% пам'яті без видимої різниці на Retina-екранах.
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Високоякісний ресемплінг</strong>
-                                Використовує апаратне згладжування Canvas високого рівня (bicubic smoothing), що зберігає контраст тексту та чіткість дрібного штрихування (скрінтонів).
-                            </div>
-                        </li>
-                        <li class="info-feature-item">
-                            <span class="info-bullet"></span>
-                            <div>
-                                <strong>Миттєве пакетне пакування</strong>
-                                Перетягніть цілий ZIP-архів — стискач розпакує кожен файл, оптимізує його та запакує у готовий ZIP із порівнянням розміру та підрахунком зекономлених мегабайтів.
-                            </div>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </section>
-
     </main>
 
     <!-- === SHARED DOWNLOAD SETTINGS MODAL === -->
@@ -509,20 +406,40 @@
 
     <!-- === SITE FOOTER === -->
     <footer class="expressive-footer">
-        <div class="footer-content">
+        <div class="footer-grid">
             <div class="footer-brand">
                 <h2 class="footer-logo">Gokuraku</h2>
-                <p class="footer-slogan">Твій портал у світ манґи та новел</p>
+                <p class="footer-slogan">Твій затишний портал у світ якісного українського перекладу манґи, манхви та новел.</p>
             </div>
-            <div class="footer-links">
-                <a href="index.html" class="button">На головну</a>
-                <a href="index.html#catalog" class="button">Каталог</a>
-                <a href="index.html#cabinet" class="button">Особистий кабінет</a>
-                <a href="tools.html" class="button button-primary">Інструменти</a>
+            <div class="footer-col">
+                <h4>Навігація</h4>
+                <ul>
+                    <li><a href="index.html"><i data-lucide="chevron-right"></i> Головна</a></li>
+                    <li><a href="index.html#catalog"><i data-lucide="chevron-right"></i> Каталог</a></li>
+                    <li><a href="index.html#cabinet"><i data-lucide="chevron-right"></i> Особистий кабінет</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Інструменти</h4>
+                <ul>
+                    <li><a href="cleaner/" target="_self"><i data-lucide="paintbrush"></i> Клінер</a></li>
+                    <li><a href="typer/" target="_self"><i data-lucide="type"></i> Тайпер</a></li>
+                    <li><a href="https://savelife.in.ua/" target="_blank" rel="noopener noreferrer"><i data-lucide="shield"></i> Допомога ЗСУ</a></li>
+                    <li><a href="index.html#cabinet?tab=history"><i data-lucide="history"></i> Історія читання</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Спільнота</h4>
+                <ul>
+                    <li><a href="https://t.me/goku_raku" target="_blank" rel="noopener noreferrer"><i data-lucide="send"></i> Telegram канал</a></li>
+                    <li><a href="https://send.monobank.ua/jar/3okYS2E56P" target="_blank" rel="noopener noreferrer"><i data-lucide="credit-card"></i> Підтримати проєкт</a></li>
+                    <li><a href="https://www.tiktok.com/@gokuraku_translation/" target="_blank" rel="noopener noreferrer"><i data-lucide="video"></i> TikTok</a></li>
+                </ul>
             </div>
         </div>
         <div class="footer-bottom">
-            <p>&copy; 2024–2026 Gokuraku. Зроблено з <i data-lucide="heart" style="width: 16px; height: 16px; color: var(--accent-color); vertical-align: middle;"></i></p>
+            <p>&copy; 2024–2026 Gokuraku. Зроблено з любов'ю <i data-lucide="heart" class="footer-heart-icon" style="width: 15px; height: 15px; color: var(--accent-color); fill: currentColor; vertical-align: middle; display: inline-block;"></i></p>
+            <p>Всі права на тайтли належать їхнім авторам.</p>
         </div>
     </footer>
 

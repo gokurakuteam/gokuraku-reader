@@ -1,13 +1,45 @@
+import { editions, matchesTitle } from './js/editions.js';
+import { communitySession } from './js/cloud.js';
 import { MangaCard } from './js/components.js';
 import { getEffectiveCover } from './storage-manager.js';
 
 export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
+    let scores = new Map();
+    let sortRequest = 0;
+    async function readScores() {
+        const { client } = await communitySession();
+        const result = await client.rpc('reader_catalog_ratings');
+        const next = new Map();
+        if (!result.error) {
+            for (const [id, score] of Object.entries(result.data)) next.set(Number(id), score);
+            return next;
+        }
+        // Older installations only expose per-title summaries.
+        if (result.error.code !== 'PGRST202') throw result.error;
+        const queue = [...mangaData];
+        async function worker() {
+            while (queue.length && mangaGrid.isConnected) {
+                const m = queue.shift();
+                const { data, error } = await client.rpc('reader_feed', {topic_key: 't:' + m.id, page_offset: 0});
+                if (error) { queue.length = 0; throw error; }
+                if (data.ratings) next.set(m.id, {rating: data.rating, ratings: data.ratings});
+            }
+        }
+        await Promise.all(Array.from({length: 4}, worker));
+        return next;
+    }
+    function label(m) {
+        const rating = activeFilters.sort === 'readers'
+            ? scores.get(m.id)?.rating
+            : editions[m.id]?.mu;
+        return rating ? '★ ' + rating : '';
+    }
+
     // DOM Elements
     const mangaGrid = document.getElementById('catalog-manga-grid') || document.querySelector('.manga-grid');
     const searchInput = document.getElementById('search-input');
     const searchClearBtn = document.getElementById('search-clear-btn');
     const sortSelect = document.getElementById('catalog-sort');
-    const counterText = document.getElementById('catalog-count-num');
     const activeChipsStrip = document.getElementById('active-chips-strip');
     const sidebarGenreChips = document.getElementById('sidebar-genre-chips');
     const sidebarGenreSearch = document.getElementById('sidebar-genre-search');
@@ -17,11 +49,8 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
     // Random Showcase Elements
     const randomShowcase = document.getElementById('random-showcase');
-    const scBgBlur = document.getElementById('sc-bg-blur');
     const scCover = document.getElementById('sc-cover');
     const scTitle = document.getElementById('sc-title');
-    const scType = document.getElementById('sc-type');
-    const scStatus = document.getElementById('sc-status');
     const scMetaSub = document.getElementById('sc-meta-sub');
     const scReadLink = document.getElementById('sc-read-link');
     const scRollBtn = document.getElementById('sc-roll-btn');
@@ -111,22 +140,18 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
             : mangaData[0];
 
         currentShowcaseId = selected.id;
-        const coverUrl = getEffectiveCover(selected);
+        const coverUrl = selected.backgroundImage || getEffectiveCover(selected);
         const lastCh = getChapterCount(selected);
 
-        if (scBgBlur) scBgBlur.style.backgroundImage = `url('${coverUrl}')`;
         if (scCover) {
             scCover.src = coverUrl;
-            scCover.alt = selected.title;
         }
         if (scTitle) scTitle.textContent = selected.title;
-        if (scType) scType.textContent = selected.type || 'Манхва';
-        if (scStatus) scStatus.textContent = selected.status || 'Виходить';
 
         if (scMetaSub) {
             const chapterText = `Розділ ${lastCh}`;
             const genresText = (selected.genres || []).slice(0, 3).join(', ');
-            scMetaSub.textContent = [chapterText, genresText].filter(Boolean).join(' • ');
+            scMetaSub.textContent = [selected.type || 'Манхва', selected.status || 'Виходить', chapterText, genresText].filter(Boolean).join(' • ');
         }
 
         if (scReadLink) {
@@ -230,9 +255,10 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
         // Synchronize all matching button chips across Bento ribbon, sidebar, and mobile sheet
         const attrName = key === 'length' ? 'data-len' : `data-${key}`;
-        document.querySelectorAll(`[${attrName}]`).forEach(b => {
+        document.querySelectorAll(`.b-filter-chip[${attrName}]`).forEach(b => {
             const matches = b.getAttribute(attrName) === value;
             b.classList.toggle('active', matches);
+            b.setAttribute('aria-pressed', matches);
         });
 
         renderManga();
@@ -241,6 +267,9 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
     function bindFilterChipContainer(container) {
         if (!container) return;
+        container.querySelectorAll('.b-filter-chip').forEach(button => {
+            button.setAttribute('aria-pressed', button.classList.contains('active'));
+        });
         container.addEventListener('click', (e) => {
             const chip = e.target.closest('.b-filter-chip');
             if (!chip) return;
@@ -270,14 +299,17 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         if (searchClearBtn) searchClearBtn.style.display = 'none';
 
         // Reset sort to newest
+        sortRequest++;
         activeFilters.sort = 'newest';
-        if (sortSelect) sortSelect.value = 'newest';
+        syncSort();
 
         // Reset fast chips UI
         ['type', 'status', 'length'].forEach(key => {
             const attr = key === 'length' ? 'data-len' : `data-${key}`;
-            document.querySelectorAll(`[${attr}]`).forEach(b => {
-                b.classList.toggle('active', b.getAttribute(attr) === 'all');
+            document.querySelectorAll(`.b-filter-chip[${attr}]`).forEach(b => {
+                const selected = b.getAttribute(attr) === 'all';
+                b.classList.toggle('active', selected);
+                b.setAttribute('aria-pressed', selected);
             });
         });
 
@@ -305,7 +337,11 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
     if (sidebarResetBtn) sidebarResetBtn.addEventListener('click', resetAllFilters);
 
     // 5. VIEW MODE (GRID vs STREAM)
-    function setViewMode(mode) {
+    let viewAnimation;
+    function setViewMode(mode, initial = false) {
+        if (!initial && activeFilters.view === mode) return;
+        viewAnimation?.cancel();
+
         activeFilters.view = mode;
         localStorage.setItem('catalog_view_mode', mode);
 
@@ -316,7 +352,14 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
             mangaGrid.classList.toggle('stream-mode', mode === 'stream');
         }
 
-        renderManga();
+        renderManga(!initial);
+
+        if (!initial && mangaGrid && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            viewAnimation = mangaGrid.animate([
+                { opacity: 0, transform: 'translateY(14px)' },
+                { opacity: 1, transform: 'translateY(0)' }
+            ], { duration: 320, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
+        }
     }
 
     if (vtGrid) vtGrid.addEventListener('click', () => setViewMode('grid'));
@@ -349,13 +392,83 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         });
     }
 
+    function syncSort() {
+        if (!sortSelect) return;
+        const trigger = sortSelect.querySelector('.ht-sort-select');
+        for (const option of sortSelect.querySelectorAll('button[value]')) {
+            const selected = option.value === activeFilters.sort;
+            option.setAttribute('aria-pressed', String(selected));
+            if (selected) {
+                trigger.querySelector('span').textContent = option.textContent;
+                trigger.setAttribute('aria-label', 'Сортування: ' + option.textContent);
+            }
+        }
+    }
+
     if (sortSelect) {
-        sortSelect.value = activeFilters.sort;
-        sortSelect.addEventListener('change', (e) => {
-            activeFilters.sort = e.target.value;
+        const trigger = sortSelect.querySelector('.ht-sort-select');
+        const panel = sortSelect.querySelector('#catalog-sort-options');
+        const options = [...panel.querySelectorAll('button')];
+        syncSort();
+
+        function closeSort(restoreFocus = false) {
+            panel.hidden = true;
+            trigger.setAttribute('aria-expanded', 'false');
+            document.removeEventListener('pointerdown', dismissSort, true);
+            if (restoreFocus) trigger.focus({ preventScroll: true });
+        }
+
+        function dismissSort(event) {
+            if (!sortSelect.contains(event.target)) closeSort();
+        }
+
+        function openSort() {
+            panel.hidden = false;
+            trigger.setAttribute('aria-expanded', 'true');
+            document.addEventListener('pointerdown', dismissSort, true);
+            options.find(option => option.value === activeFilters.sort)?.focus();
+        }
+
+        trigger.addEventListener('click', () => panel.hidden ? openSort() : closeSort());
+        sortSelect.addEventListener('focusout', event => {
+            if (event.relatedTarget && !sortSelect.contains(event.relatedTarget)) closeSort();
+        });
+        sortSelect.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !panel.hidden) {
+                event.preventDefault();
+                closeSort(true);
+            } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                if (panel.hidden) return openSort();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                options[(options.indexOf(event.target) + step + options.length) % options.length].focus();
+            }
+        });
+        options.forEach(option => option.addEventListener('click', async () => {
+            closeSort(true);
+            if (activeFilters.sort === option.value) return;
+            const request = ++sortRequest;
+            if (option.value === 'readers') {
+                const notice = document.createElement('span');
+                notice.setAttribute('role','status');
+                notice.textContent = 'Завантаження оцінок…';
+                sortSelect.before(notice);
+                option.disabled = true;
+                try {
+                    scores = await readScores();
+                    notice.remove();
+                    if (request !== sortRequest || !mangaGrid.isConnected) return;
+                } catch {
+                    notice.textContent = 'Не вдалося отримати оцінки';
+                    setTimeout(() => notice.remove(), 4000);
+                    return;
+                } finally { option.disabled = false; }
+            }
+            activeFilters.sort = option.value;
+            syncSort();
             renderManga();
             updateActiveFiltersUI();
-        });
+        }));
     }
 
     // 7. ACTIVE CHIPS BAR
@@ -474,14 +587,14 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
     }
 
     // 8. RENDER CATALOG (GRID or STREAM)
-    function renderManga() {
+    function renderManga(switchingView = false) {
         let filtered = [...mangaData];
 
         // Search Filter
         if (activeFilters.search) {
             const q = activeFilters.search.toLowerCase();
             filtered = filtered.filter(m => {
-                const titleMatch = m.title && m.title.toLowerCase().includes(q);
+                const titleMatch = matchesTitle(m, q);
                 const genreMatch = m.genres && m.genres.some(g => g.toLowerCase().includes(q));
                 return titleMatch || genreMatch;
             });
@@ -525,6 +638,13 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
         // Sorting
         switch (activeFilters.sort) {
+            case 'mu':
+                filtered.sort((a,b) => (editions[b.id]?.mu || 0) - (editions[a.id]?.mu || 0));
+                break;
+            case 'readers':
+                filtered.sort((a,b) => (scores.get(b.id)?.rating || 0) - (scores.get(a.id)?.rating || 0)
+                    || (scores.get(b.id)?.ratings || 0) - (scores.get(a.id)?.ratings || 0));
+                break;
             case 'az':
                 filtered.sort((a, b) => a.title.localeCompare(b.title, 'uk'));
                 break;
@@ -545,7 +665,6 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         }
 
         // Update count indicators
-        if (counterText) counterText.textContent = filtered.length;
         if (sheetApplyBtn) sheetApplyBtn.textContent = `Показати ${filtered.length} тайтлів`;
 
         mangaGrid.innerHTML = '';
@@ -576,7 +695,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 return `
                     <article class="hm-card">
                         <div class="hm-cover-wrap">
-                            <img src="${cover}" alt="${m.title}" class="hm-cover" loading="lazy" decoding="async">
+                            <img src="${cover}" alt="" class="hm-cover" loading="lazy" decoding="async">
                         </div>
                         <div class="hm-card-info">
                             <div>
@@ -590,13 +709,13 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                                 </div>
                             </div>
                             <div class="stream-foot-row">
-                                <span class="hm-chapter">Розділ ${lastCh}</span>
+                                <span class="hm-chapter">${[`Розділ ${lastCh}`, label(m)].filter(Boolean).join(' · ')}</span>
                                 <div class="stream-actions">
                                     <button type="button" class="stream-quick-btn" data-quick-id="${m.id}">
-                                        <i data-lucide="eye" style="width: 13px; height: 13px;"></i> Огляд
+                                        <i data-lucide="eye" style="width: 18px; height: 18px;"></i> Огляд
                                     </button>
                                     <a href="${pageUrl}" class="stream-read-btn">
-                                        <i data-lucide="book-open" style="width: 13px; height: 13px;"></i> Читати
+                                        <i data-lucide="book-open" style="width: 18px; height: 18px;"></i> Читати
                                     </a>
                                 </div>
                             </div>
@@ -623,10 +742,10 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 card.setAttribute('type', manga.type || 'Манхва');
 
                 const lastCh = getChapterCount(manga);
-                card.setAttribute('last-chapter', `Розділ ${lastCh}`);
+                card.setAttribute('last-chapter', [`Розділ ${lastCh}`, label(manga)].filter(Boolean).join(' · '));
                 card.setAttribute('status', manga.status || 'Виходить');
 
-                if (index < 12) {
+                if (!switchingView && index < 12) {
                     card.classList.add('manga-card-animate');
                     card.style.animationDelay = `${index * 0.02}s`;
                 }
@@ -704,9 +823,9 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
         sheetContentBody.innerHTML = `
             <div class="cs-section">
-                <div class="cs-section-title"><span>Формат контенту</span></div>
+                <div class="cs-section-title"><span>Формат</span></div>
                 <div class="b-chips-row" data-filter-group="type">
-                    <button type="button" class="b-filter-chip ${activeFilters.type === 'all' ? 'active' : ''}" data-type="all">Всі</button>
+                    <button type="button" class="b-filter-chip ${activeFilters.type === 'all' ? 'active' : ''}" data-type="all">Усі</button>
                     <button type="button" class="b-filter-chip ${activeFilters.type === 'Манхва' ? 'active' : ''}" data-type="Манхва">Манхва</button>
                     <button type="button" class="b-filter-chip ${activeFilters.type === 'Манґа' ? 'active' : ''}" data-type="Манґа">Манґа</button>
                     <button type="button" class="b-filter-chip ${activeFilters.type === 'Маньхва' ? 'active' : ''}" data-type="Маньхва">Маньхва</button>
@@ -714,18 +833,18 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 </div>
             </div>
             <div class="cs-section">
-                <div class="cs-section-title"><span>Статус перекладу</span></div>
+                <div class="cs-section-title"><span>Статус</span></div>
                 <div class="b-chips-row" data-filter-group="status">
-                    <button type="button" class="b-filter-chip ${activeFilters.status === 'all' ? 'active' : ''}" data-status="all">Всі</button>
+                    <button type="button" class="b-filter-chip ${activeFilters.status === 'all' ? 'active' : ''}" data-status="all">Усі</button>
                     <button type="button" class="b-filter-chip ${activeFilters.status === 'Виходить' ? 'active' : ''}" data-status="Виходить">Виходить</button>
                     <button type="button" class="b-filter-chip ${activeFilters.status === 'Завершено' ? 'active' : ''}" data-status="Завершено">Завершено</button>
                     <button type="button" class="b-filter-chip ${activeFilters.status === 'Закинуто' ? 'active' : ''}" data-status="Закинуто">Закинуто</button>
                 </div>
             </div>
             <div class="cs-section">
-                <div class="cs-section-title"><span>Обсяг тайтла (розділи)</span></div>
+                <div class="cs-section-title"><span>Розділи</span></div>
                 <div class="b-chips-row" data-filter-group="length">
-                    <button type="button" class="b-filter-chip ${activeFilters.length === 'all' ? 'active' : ''}" data-len="all">Будь-який</button>
+                    <button type="button" class="b-filter-chip ${activeFilters.length === 'all' ? 'active' : ''}" data-len="all">Усі</button>
                     <button type="button" class="b-filter-chip ${activeFilters.length === 'short' ? 'active' : ''}" data-len="short">&lt; 10</button>
                     <button type="button" class="b-filter-chip ${activeFilters.length === 'medium' ? 'active' : ''}" data-len="medium">10–50</button>
                     <button type="button" class="b-filter-chip ${activeFilters.length === 'long' ? 'active' : ''}" data-len="long">50+</button>
@@ -735,8 +854,8 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 <div class="cs-section-title">
                     <span>Жанри</span>
                 </div>
-                <div class="genre-search-field" style="margin-bottom: 0.5rem;">
-                    <input type="text" id="mobile-genre-search" placeholder="Пошук жанру..." autocomplete="off">
+                <div class="genre-search-field">
+                    <input type="text" id="mobile-genre-search" aria-label="Пошук жанрів" placeholder="Пошук жанрів" autocomplete="off">
                 </div>
                 <div class="genre-chips-wrap" id="mobile-genre-chips">
                     ${sortedGenres.map(g => {
@@ -800,10 +919,9 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
     if (sheetResetBtn) sheetResetBtn.addEventListener('click', resetAllFilters);
 
     // 11. INITIALIZATION
-    setViewMode(savedViewMode);
+    setViewMode(savedViewMode, true);
     rollNextRandomTitle(false);
     populateMobileSheet();
-    renderManga();
     updateActiveFiltersUI();
 
     if (window.lucide) {

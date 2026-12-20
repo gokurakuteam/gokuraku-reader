@@ -1,94 +1,7 @@
-/* Глобальне налаштування розмірів */
-*, *::before, *::after {
-    box-sizing: border-box;
-}
-
-:root {
-    /* --- ТЕМНА ТЕМА (За замовчуванням) --- */
-    --background-dark: #141218; /* Material 3 Surface */
-    --text-light: #E6E0E9;
-    --card-background: #2B2930; /* Surface Container */
-    --secondary-text: #CAC4D0;
-    --border-color: #49454F; /* Outline Variant */
-    
-    /* State Layers */
-    --hover-state: rgba(230, 224, 233, 0.08);
-    --focus-state: rgba(230, 224, 233, 0.12);
-    --pressed-state: rgba(230, 224, 233, 0.12);
-
-    /* Градієнти для карток та банерів (Темна тема) */
-    --overlay-color-start: rgba(20, 18, 24, 0.95); 
-    --overlay-color-end: transparent;
-    
-    /* Текст, що лежить на цьому градієнті */
-    --text-on-overlay: #E6E0E9; 
-    --text-secondary-on-overlay: #CAC4D0;
-
-    /* Акцентні (змінюються через JS) */
-    --accent-color: var(--theme-accent-dark, #D0BCFF); /* Primary */
-    --on-accent-color: #141218;
-    --glow-color: var(--theme-glow-dark, rgba(208, 188, 255, 0.25)); /* M'якше світіння */
-
-    /* Кольори сповіщень (Alerts) - Темна тема */
-    --alert-bg: rgba(255, 180, 171, 0.1);
-    --alert-border: rgba(255, 180, 171, 0.5);
-    --alert-text: #FFB4AB;
-    
-    /* Шкала симетричних радіусів (DESIGN.md) */
-    --radius-s: 8px;
-    --radius-m: 16px;
-    --radius-l: 24px;
-    --radius-xl: 32px;
-    --radius-full: 100px;
-
-    /* Фізика руху та анімації (DESIGN.md) */
-    --motion-ease-fluid: cubic-bezier(0.05, 0.7, 0.1, 1.0);
-    --motion-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1.0);
-    --motion-ease-standard: cubic-bezier(0.2, 0.0, 0.0, 1.0);
-    --motion-duration-micro: 200ms;
-    --motion-duration-medium: 300ms;
-    --motion-duration-macro: 450ms;
-
-    /* Анімації (Material 3 standard easing) */
-    --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
-}
-
-/* --- СВІТЛА ТЕМА --- */
-html[data-theme="light"] {
-    --background-dark: #FEF7FF; /* Surface */
-    --text-light: #1D1B20;      
-    --card-background: #F3EDF7; /* Surface Container */
-    --secondary-text: #49454F;  
-    --border-color: #CAC4D0;    /* Outline Variant */
-
-    /* State Layers */
-    --hover-state: rgba(29, 27, 32, 0.08);
-    --focus-state: rgba(29, 27, 32, 0.12);
-    --pressed-state: rgba(29, 27, 32, 0.12);
-
-    /* Градієнти для карток та банерів (Світла тема) */
-    --overlay-color-start: rgba(254, 247, 255, 0.95);
-    --overlay-color-end: transparent;
-
-    /* Текст на світлому градієнті має бути темним */
-    --text-on-overlay: #1D1B20;
-    --text-secondary-on-overlay: #49454F;
-
-    /* Акцентні (світла тема) */
-    --accent-color: var(--theme-accent-light, #6750A4); /* Primary */
-    --on-accent-color: #FFFFFF;
-    --glow-color: var(--theme-glow-light, rgba(103, 80, 164, 0.15));
-
-    /* Кольори сповіщень (Alerts) - Світла тема */
-    --alert-bg: #FFDAD6;
-    --alert-border: #FFB4AB;
-    --alert-text: #410002;
-}
-
 body {
     background-color: var(--background-dark);
     color: var(--text-light);
-    font-family: 'Montserrat', sans-serif;
+    font-family: var(--site-font);
     margin: 0;
     background-image: url('data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="%23808080" fill-opacity="0.03" fill-rule="evenodd"%3E%3Cpath d="M0 60L60 0H30L0 30M60 60V30L30 60"/%3E%3C/g%3E%3C/svg%3E');
     overflow-x: hidden;
@@ -107,11 +20,6 @@ main {
     transition: opacity 0.2s var(--md-sys-motion-easing-emphasized), transform 0.2s var(--md-sys-motion-easing-emphasized);
     opacity: 1;
     transform: none;
-}
-
-main.fade-out {
-    opacity: 0;
-    transform: translateY(10px);
 }
 
 .expressive-footer {
@@ -624,4 +532,213 @@ h2 {
         left: 1rem;
         width: auto;
     }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    app-header { view-transition-name: site-header; }
+
+    :root {
+        --slide-gap: clamp(38px, 5.5vw, 76px);
+        --wave-width: clamp(192px, 22vw, 286px);
+        --slide-duration: 390ms;
+        --slide-distance: calc(100% + var(--slide-gap));
+        --slide-timing: var(--slide-duration) cubic-bezier(.32, 0, .22, 1) both;
+        --slide-origin: right;
+    }
+
+    :root:is([data-slide="right"], :not([data-slide]):has(app-header)) {
+        --slide-distance: calc(-100% - var(--slide-gap));
+        --slide-origin: left;
+    }
+
+    ::view-transition-image-pair(root) {
+        background: var(--background-dark);
+    }
+
+    /* A separate snapshot lets the wave overlap both page edges. */
+    body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        view-transition-name: page-seam;
+    }
+
+    ::view-transition-group(page-seam) {
+        pointer-events: none;
+        animation: move-seam var(--slide-timing);
+    }
+
+    ::view-transition-image-pair(page-seam) {
+        --wave-tint: color-mix(in srgb, var(--accent-color) 64%, var(--text-light));
+        background: linear-gradient(125deg, var(--wave-tint) 18%, var(--accent-color) 50%, var(--wave-tint) 82%)
+            center / var(--wave-width) calc(var(--wave-width) * 1.45) repeat-y;
+        mask: url('../images/page-seam.svg') center top / var(--wave-width) auto repeat-y;
+        animation: seam-hop var(--slide-duration) ease-in-out both, seam-pop var(--slide-duration) ease-out both;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        mix-blend-mode: normal;
+        animation: slide-out var(--slide-timing);
+    }
+
+    ::view-transition-new(root) {
+        /* Stretch from the trailing edge so the rebound never exposes a blank strip. */
+        transform-origin: var(--slide-origin) center;
+        animation: slide-in var(--slide-timing), slide-settle 240ms 250ms ease-in-out both;
+    }
+}
+
+@keyframes slide-out {
+    to { transform: translateX(calc(-1 * var(--slide-distance))); }
+}
+
+@keyframes slide-in {
+    from { transform: translateX(var(--slide-distance)); }
+}
+
+@keyframes move-seam {
+    from { transform: translateX(calc(var(--slide-distance) / 2)); }
+    to { transform: translateX(calc(var(--slide-distance) / -2)); }
+}
+
+@keyframes seam-pop {
+    0%, 96%, 100% { opacity: 0; scale: .5 .97; }
+    24% { opacity: 1; scale: 1.06 1.02; }
+    43% { scale: .98 .99; }
+    62% { opacity: 1; scale: 1.04 1.01; }
+}
+
+@keyframes slide-settle {
+    0%, 100% { scale: 1 1; }
+    42% { scale: 1.014 1; }
+    70% { scale: 1.002 1; }
+    85% { scale: 1.004 1; }
+}
+
+@keyframes seam-hop {
+    0%, 100% { mask-position: center 0; }
+    37% { mask-position: center calc(-.48 * var(--slide-gap)); }
+    70% { mask-position: center calc(.18 * var(--slide-gap)); }
+}
+
+/* Закладки й завантаження */
+body .library-menu {
+    --tone: color-mix(in srgb, var(--accent-color) 16%, var(--card-background));
+    max-height: 92dvh;
+    overflow: auto;
+    padding: clamp(16px, 4vw, 24px);
+    color: var(--text-light);
+}
+.library-menu :where(.library-heading, .library-stack, .library-form, #batch-selection-view) :is(button,input) {
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    min-width: 0;
+}
+.library-menu button { cursor: pointer; transition: background .18s, border-radius .18s; }
+.library-menu :is(button,input):focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.library-heading, .library-fields, .library-custom, .library-custom label, .library-category {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.library-menu .library-heading h3 {
+    flex: 1;
+    margin: 0 4px;
+    font-size: clamp(1.05rem, 4vw, 1.35rem);
+    text-align: start;
+}
+.library-heading > span, .library-menu .library-icon:not([hidden]) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--secondary-text);
+}
+.library-heading > span { border-radius: 16px; background: var(--tone); color: var(--accent-color); }
+.library-menu .library-icon svg, .library-category > svg { width: 19px; height: 19px; flex: none; }
+.library-menu .library-icon:hover { background: var(--hover-state); }
+.library-menu .library-stack { display: grid; gap: 3px; margin: 20px 0 0; padding: 0; }
+.library-menu .library-category {
+    padding: 7px 8px 7px 18px;
+    min-height: 58px;
+    background: var(--control-surface);
+    border-radius: 6px;
+    text-align: start;
+    gap: 2px;
+}
+.library-menu button.library-category { padding-right: 18px; }
+.library-category strong { flex: 1; overflow-wrap: anywhere; font-weight: 600; }
+.library-menu .library-category:first-child { border-start-start-radius: 22px; border-start-end-radius: 22px; }
+.library-menu .library-category:last-child { border-end-start-radius: 22px; border-end-end-radius: 22px; }
+.library-menu .library-category:is(:hover,[aria-pressed=true],.editing) { background: var(--tone); }
+.library-category[aria-pressed=true] > svg { color: var(--accent-color); }
+.library-dot { width: 16px; height: 16px; flex: none; border-radius: 50%; margin-inline-end: 12px; box-shadow: var(--control-edge); }
+.library-form { margin-top: 20px; padding: 12px; border-radius: 24px; background: var(--control-surface); }
+.library-form .library-fields input, .library-form .library-custom input[type=text] {
+    background: var(--card-background);
+    border-radius: 14px;
+    padding: 12px;
+    flex: 1;
+    box-shadow: var(--control-edge);
+}
+.library-form input::placeholder { color: var(--secondary-text); }
+.library-menu .library-form button[type=submit], .library-menu button[data-batch=unread] {
+    background: var(--accent-color);
+    color: var(--on-accent-color);
+}
+.library-palette { display: grid; grid-template-columns: repeat(10,1fr); margin: 10px 0 6px; }
+.library-palette button { height: 40px; border-radius: 12px; }
+.library-palette button::before {
+    content: '';
+    display: block;
+    margin: auto;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--swatch);
+}
+.library-palette button:is(:hover,[aria-pressed=true])::before {
+    border-radius: 8px;
+    outline: 2px solid var(--text-light);
+    outline-offset: 2px;
+}
+.library-custom { justify-content: space-between; font-size: .875rem; font-weight: 600; }
+.library-custom label, .library-custom input[type=color] { cursor: pointer; }
+.library-custom input[type=color] { width: 36px; height: 40px; }
+.library-custom input::-webkit-color-swatch { border: none; border-radius: 12px; }
+.library-form .library-custom input[type=text] { flex: 0 1 98px; text-align: center; font-family: monospace; }
+.library-batches { display: flex; gap: 4px; margin-top: 6px; }
+.library-batches button {
+    flex: 1;
+    border-radius: 8px;
+    background: var(--control-surface);
+    padding: 16px 0;
+    font-size: .85rem;
+}
+.library-batches button:first-child { border-radius: 24px 8px 8px 24px; }
+.library-batches button:last-child { border-radius: 8px 24px 24px 8px; }
+.library-batches b { display: block; font-size: 2rem; margin-top: 4px; color: var(--accent-color); }
+.library-batches button:hover { background: var(--tone); border-radius: 24px; }
+.library-menu button[data-batch=unread] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 54px;
+    font-weight: 600;
+    border-radius: 32px;
+}
+.library-menu button:active { filter: brightness(.9); }
+@media (max-width: 420px) {
+    .library-palette { grid-template-columns: repeat(5,1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+    body .library-menu, .library-menu button { animation: none; transition: none; }
 }

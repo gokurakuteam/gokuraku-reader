@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Офлайн-бібліотека · Gokuraku</title>
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/offline.css">
+    <script defer src="js/vendor/lucide.min.js"></script>
+    <script type="module" src="js/library.js"></script>
+</head>
+<body>
+    <header>
+        <a href="./" class="brand"><img src="icons/icon-192.png" width="38" height="38" alt="">Gokuraku</a>
+        <a class="pill" href="./#cabinet"><i data-lucide="user"></i>Кабінет</a>
+    </header>
+    <main>
+        <div class="intro">
+            <div class="mark"><i data-lucide="library"></i></div>
+            <div>
+                <h1>Офлайн-бібліотека</h1>
+                <div id="count" role="status">Відкриваємо бібліотеку…</div>
+            </div>
+        </div>
+        <div class="imports">
+            <button type="button" class="pill primary" id="add"><i data-lucide="file-plus-2"></i>Імпортувати</button>
+            <input hidden type="file" accept=".epub,.cbz" multiple>
+            <div>CBZ або текстовий EPUB · до 100 МіБ на файл</div>
+        </div>
+        <div id="storage" hidden>
+            <div class="storage-label">
+                <span id="space-label">Вільне місце для сайту</span>
+                <span id="space"></span>
+            </div>
+            <progress aria-labelledby="space-label" aria-describedby="space" max="1"></progress>
+        </div>
+        <p id="feedback" role="status"></p>
+        <label hidden id="search">
+            <i data-lucide="search"></i>
+            <input type="search" placeholder="Знайти тайтл або розділ" aria-label="Знайти тайтл або розділ">
+        </label>
+        <div id="shelf"></div>
+        <section hidden id="empty">
+            <i data-lucide="download"></i>
+            <h2>Поки що тут порожньо</h2>
+            <p>У меню завантаження розділу виберіть «Зберегти офлайн».</p>
+            <a class="pill primary" href="./#catalog">До каталогу</a>
+        </section>
+        <p hidden id="error" role="alert">Не вдалося відкрити сховище браузера. <a href="offline.html">Спробувати ще раз</a></p>
+    </main>
+    <dialog aria-labelledby="question">
+        <form method="dialog">
+            <i data-lucide="trash-2"></i>
+            <h2 id="question">Видалити з пристрою?</h2>
+            <p></p>
+            <div class="actions">
+                <button class="pill" value="cancel" autofocus>Скасувати</button>
+                <button class="pill danger" value="delete">Видалити</button>
+            </div>
+        </form>
+    </dialog>
+    <template id="chapter">
+        <div class="row">
+            <a><i data-lucide="book-open"></i><span></span></a>
+            <button type="button"><i data-lucide="trash-2"></i></button>
+        </div>
+    </template>
+</body>
+</html>

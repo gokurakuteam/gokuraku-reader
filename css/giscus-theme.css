@@ -1,273 +1,220 @@
-/* --- START OF FILE css/giscus-theme.css --- */
-
-/* 
-   ОНОВЛЕНА версія файлу стилів для Giscus.
-   Цілі тепер більш точні та відповідають реальній структурі.
-*/
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap");
 
 :root {
-    /* Основна палітра, що відповідає вашому сайту */
-    --giscus-main-background: transparent;
-    --giscus-card-background: #1e1e1e;
-    --giscus-input-background: #121212;
-    --giscus-border-color: #333333;
-    --giscus-text-color: #e0e0e0;
-    --giscus-secondary-text-color: #a0a0a0;
-    --giscus-accent-color: #00ff99;
-    --giscus-button-text-color: #121212;
-    --giscus-glow-color: rgba(0, 255, 153, 0.5);
+    --surface: color-mix(in srgb, var(--accent-color) 4%, var(--card-background));
 }
 
-/* --- Загальні налаштування --- */
-.gsc-main {
-    font-family: 'Montserrat', sans-serif !important;
+html, body, #__next, main, .gsc-main, .gsc-comments, .gsc-header {
+    background: var(--surface) !important;
 }
 
-/* --- Блок вводу коментаря --- */
-.gsc-comment-box {
-    background-color: var(--giscus-card-background) !important;
-    border: 1px solid var(--giscus-border-color) !important;
-    border-radius: 15px !important;
-    margin-top: 1.5rem !important;
+main {
+    --primary: var(--accent-color);
+    --field: color-mix(in srgb, var(--primary) 5%, var(--background-dark));
+    --tonal: color-mix(in srgb, var(--primary) 15%, var(--card-background));
+    --ink: color-mix(in srgb, var(--primary) 68%, var(--text-light));
+    --color-canvas-default: var(--surface);
+    --color-canvas-overlay: var(--surface);
+    --color-canvas-inset: var(--field);
+    --color-canvas-subtle: var(--field);
+    --color-border-default: var(--border-color);
+    --color-border-muted: var(--border-color);
+    --color-fg-default: var(--text-light);
+    --color-fg-muted: var(--secondary-text);
+    --color-fg-subtle: var(--secondary-text);
+    --color-accent-fg: var(--ink);
+    --color-accent-emphasis: var(--primary);
+    --color-accent-subtle: var(--tonal);
+    --color-accent-muted: var(--tonal);
+    --color-danger-fg: var(--alert-text);
+    --color-btn-bg: var(--tonal);
+    --color-btn-text: var(--text-light);
+    --color-btn-hover-bg: var(--field);
+    --color-btn-primary-bg: var(--primary);
+    --color-btn-primary-text: var(--on-accent-color);
+    --color-social-reaction-bg-hover: var(--tonal);
+    --color-social-reaction-bg-reacted-hover: var(--tonal);
+    --color-prettylights-syntax-comment: var(--secondary-text);
+    --color-prettylights-syntax-keyword: var(--ink);
+    --color-prettylights-syntax-string: var(--ink);
+    font-family: var(--site-font);
+    color: var(--text-light);
 }
 
-/* Вкладки "Написати" / "Попередній перегляд" */
-.gsc-comment-box-tabs button {
-    border-radius: 8px 8px 0 0 !important;
-    background-color: transparent !important;
-    border-color: transparent !important;
-    border-bottom-width: 0 !important;
-    color: var(--giscus-secondary-text-color) !important;
+main .gsc-main { gap: 0; font-family: inherit; }
+main .gsc-comments { gap: 8px; }
+main .gsc-header { padding: 10px 20px 0; }
+main .gsc-comments-count { font-size: 1.125rem; font-weight: 700; }
+main .gsc-timeline { gap: 16px; }
+main .gsc-tl-line { display: none; }
+
+main .gsc-comment-box:not(.gsc-comment-box-is-reply) { border: 0; padding: 8px; }
+
+main .gsc-comment {
+    background: var(--field);
+    border: 0;
+    border-radius: 28px;
+    padding: 8px;
 }
 
-.gsc-comment-box-tabs button[class*="color-bg-canvas"] {
-    background-color: var(--giscus-input-background) !important;
-    border-color: var(--giscus-border-color) !important;
-    color: var(--giscus-text-color) !important;
+main .gsc-comment-box-tabs {
+    background: transparent;
+    border: 0;
+    flex-wrap: wrap;
+    padding: 4px;
+    gap: 4px;
 }
 
-/* Текстове поле для вводу */
-.gsc-comment-box-textarea {
-    background-color: var(--giscus-input-background) !important;
-    color: var(--giscus-text-color) !important;
-    border-radius: 10px !important;
-    border: 1px solid var(--giscus-border-color) !important;
-    padding: 1rem !important;
+main .gsc-comment-box-tabs > div:first-child {
+    display: flex;
+    margin: 0;
+    gap: 3px;
 }
 
-.gsc-comment-box-textarea:focus {
-    border-color: var(--giscus-accent-color) !important;
-    box-shadow: 0 0 8px var(--giscus-glow-color) !important;
+main .gsc-comment-box-tabs > div:first-child button {
+    background: var(--field);
+    color: var(--secondary-text);
+    font-weight: 600;
+    margin: 0;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 24px 6px 6px 24px !important;
+    min-height: 42px;
 }
 
-/* --- Головна кнопка "Коментар" --- */
-.gsc-comment-box-buttons .btn-primary {
-    background-color: var(--giscus-accent-color) !important;
-    color: var(--giscus-button-text-color) !important;
-    border: 1px solid var(--giscus-accent-color) !important;
-    border-radius: 25px !important;
-    font-weight: bold !important;
-    text-transform: uppercase !important;
-    padding: 0.5rem 1rem !important;
-    transition: all 0.3s ease !important;
+main .gsc-comment-box-tabs > div:first-child button:last-child { border-radius: 6px 24px 24px 6px !important; }
+main .gsc-comment-box-tabs > div:first-child button.color-bg-canvas {
+    background: var(--tonal);
+    color: var(--ink);
+    border-radius: 24px !important;
 }
 
-.gsc-comment-box-buttons .btn-primary:hover:not(:disabled) {
-    opacity: 0.9;
-    box-shadow: 0 0 10px var(--giscus-glow-color) !important;
+main .gsc-comment-box-md-toolbar { margin: 0; }
+main .gsc-toolbar-item { width: 40px; height: 40px; border-radius: 50%; }
+main .gsc-comment-box-main { margin: 8px 4px; }
+main .gsc-comment-box-write, main .gsc-comment-box-preview {
+    background: var(--field);
+    border: none;
+    border-radius: 20px;
 }
 
-.gsc-comment-box-buttons .btn-primary:disabled {
-    background-color: #2a2a2a !important;
-    border-color: var(--giscus-border-color) !important;
-    color: var(--giscus-secondary-text-color) !important;
+main .gsc-comment-box-preview { padding: 16px; }
+main .gsc-comment-box-textarea.form-control {
+    background: transparent;
+    border: none;
+    border-radius: 20px;
+    box-shadow: none;
+    color: var(--text-light);
+    padding: 16px;
+    min-height: 120px;
+    font-size: 1rem;
+    line-height: 1.55;
 }
 
+main .gsc-comment-box-textarea:not(.gsc-is-fixed-width) { font-family: inherit; }
+main .gsc-comment-box-textarea::placeholder { color: var(--secondary-text); opacity: 1; }
+main .gsc-comment-box-bottom { flex-wrap: wrap; gap: 8px; padding: 4px; }
+main .gsc-comment-box-buttons { margin-inline-start: auto; flex-wrap: wrap; }
 
-/* --- Блок з уже існуючими коментарями --- */
-
-/* Контейнер одного коментаря (найважливіший селектор) */
-.gsc-timeline > .gsc-comment-anchor > .gsc-comment {
-    background-color: var(--giscus-card-background) !important;
-    border: 1px solid var(--giscus-border-color) !important;
-    border-radius: 15px !important;
-    margin-bottom: 1.5rem !important;
-    overflow: hidden; /* Щоб внутрішні елементи не вилазили за рамки */
+main .btn, main .gsc-pagination-button, main .gsc-reply-box button {
+    background: var(--tonal);
+    color: var(--ink);
+    border: none;
+    box-shadow: none;
+    border-radius: 30px !important;
+    font: 600 .875rem/1.35 var(--site-font);
+    min-height: 44px;
+    padding: 10px 20px;
+    white-space: normal;
+    text-transform: none;
 }
 
-/* Аватарка */
-.gsc-comment .gsc-avatar img {
-    border-radius: 50% !important;
+main .btn.btn-primary, main .btn.btn-primary:hover, main .btn.btn-primary:active {
+    background: var(--primary);
+    color: var(--on-accent-color);
+    box-shadow: none;
 }
 
-/* Тіло коментаря */
-.gsc-comment .gsc-comment-body {
-    background-color: transparent !important;
+main .btn:disabled { opacity: .55; cursor: not-allowed; }
+main .gsc-comment > .color-bg-primary { border: 0; border-radius: 20px; background: transparent; }
+main .gsc-comment:has(> .color-box-border-info) { box-shadow: inset 0 0 0 2px var(--tonal); }
+main .gsc-comment-header { padding-top: 10px; }
+main :is(.gsc-comment-author, .gsc-reply-author) a { color: var(--ink); font-weight: 700; }
+main :is(.gsc-comment-author-avatar, .gsc-reply-author-avatar) img { border-radius: 50%; }
+main .gsc-comment-content { background: transparent; line-height: 1.65; }
+main .gsc-replies, main .gsc-reply-box { background: var(--field); border: none; border-radius: 20px; }
+main .gsc-reply-box { margin-top: 4px; padding: 8px; }
+main .gsc-reply { border-color: var(--border-color); }
+main .gsc-reply-box button { text-align: start; }
+
+main .gsc-reactions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center !important;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
 }
 
-/* --- Реакції --- */
-.gsc-reactions-button {
-    background-color: transparent !important;
-    border: 1px solid var(--giscus-border-color) !important;
-    border-radius: 20px !important;
-    color: var(--giscus-secondary-text-color) !important;
-    transition: all 0.3s ease !important;
+main .gsc-reactions > div { flex: 0 1 auto !important; margin: 0 !important; }
+main .gsc-reactions-count { font-size: .9375rem; }
+main .gsc-direct-reaction-buttons, main .gsc-comment-reactions { flex-wrap: wrap; gap: 4px; }
+main .gsc-social-reaction-summary-item {
+    background: var(--field);
+    border: none;
+    border-radius: 24px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0 10px;
+    color: var(--ink);
+    font-weight: 600;
 }
 
-.gsc-reactions-button:hover, 
-.gsc-direct-reaction-button:hover {
-    border-color: var(--giscus-accent-color) !important;
-    color: var(--giscus-accent-color) !important;
+main .gsc-reactions-button { background: var(--tonal); }
+main .gsc-direct-reaction-button-emoji { font-size: 17px; width: auto; height: auto; }
+main .gsc-reactions-popover {
+    background: var(--surface);
+    color: var(--secondary-text);
+    border-radius: 20px;
+    width: 178px;
+    padding-block: 4px;
+    box-shadow: 0 6px 22px #0002;
 }
 
-.gsc-direct-reaction-button[class*="has-reacted"] {
-    background-color: var(--giscus-accent-color-light) !important;
-    border-color: var(--giscus-accent-color) !important;
-    color: var(--giscus-accent-color) !important;
+main .gsc-reactions-popover.open::before, main .gsc-reactions-popover.open::after { display: none; }
+main .gsc-reactions-popover.bottom { top: 44px; }
+main .gsc-reactions-popover.top { bottom: 44px; }
+main .gsc-reactions-popover > div:last-child { display: grid; grid-template-columns: repeat(4, 1fr); }
+main .gsc-emoji-button { width: 100%; height: 40px; margin: 0; border-radius: 50%; font-size: 18px; }
+main .gsc-social-reaction-summary-item.has-reacted, main .gsc-emoji-button.has-reacted {
+    background: var(--tonal);
+    box-shadow: inset 0 0 0 2px var(--primary);
+    color: var(--ink);
+    border-radius: 14px;
 }
 
-/* Спливаюче вікно з емодзі */
-.gsc-reactions-popover {
-    background-color: var(--giscus-card-background) !important;
-    border-color: var(--giscus-border-color) !important;
-    border-radius: 15px !important;
+main :is(button, summary, .btn) {
+    transition: background-color 180ms, border-radius 220ms cubic-bezier(.2,0,0,1), transform 180ms;
 }
 
-/* --- Інші дрібниці --- */
-/* Прибираємо стандартне підкреслення і робимо посилання акцентними */
-a.link-secondary, 
-a.color-text-primary.underline {
-    color: var(--giscus-secondary-text-color) !important;
-    text-decoration: none !important;
-    transition: color 0.2s ease;
+main :is(button, summary, a):focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+@media (hover: hover) {
+    main :is(button:enabled, summary, .btn):hover { box-shadow: inset 0 0 0 100px #80808020; }
+    main .btn.btn-primary:hover { box-shadow: inset 0 0 0 100px #80808025; }
+}
+main :is(button:enabled, summary, .btn):active { transform: scale(.96); border-radius: 12px; }
+
+@media (max-width: 480px) {
+    main .gsc-comment-box-tabs > div:first-child button { padding: 8px 10px; font-size: .8125rem; }
+    main .gsc-comment-box-buttons:has(> :only-child), main .gsc-comment-box-buttons > :only-child { width: 100%; margin: 0; justify-content: center; }
+    main .gsc-comment-box-buttons .btn { padding-inline: 12px; }
+    main .gsc-comment-content { padding: 12px 8px; }
+    main .gsc-reactions { justify-content: flex-start !important; }
+    main .gsc-reactions-count { flex-basis: 100%; text-align: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+    main *, main *::before, main *::after { animation: none !important; transition: none !important; }
+    main :is(button, summary, .btn):active { transform: none; }
 }
 
-a.link-secondary:hover,
-a.color-text-primary.underline:hover {
-    color: var(--giscus-accent-color) !important;
-    text-decoration: underline !important;
-}
-
-.gsc-comment-box-textarea-extras {
-    display: none !important;
-}
-
-#__next > main > div > div.gsc-comments > div.gsc-header > div > em {
-    display: none !important;
-}
-/* --- END OF FILE css/giscus-theme.css --- */
-
-/* --- ДОДАТКОВІ СТИЛІ (v2) --- */
-
-/* --- Стилі для вже існуючих коментарів --- */
-
-/* Робимо зовнішній контейнер коментаря прозорим */
-.gsc-timeline > .gsc-comment-anchor > .gsc-comment {
-    background-color: transparent !important;
-    border: none !important;
-    padding: 0 !important;
-    margin-bottom: 1.5rem !important;
-}
-
-/* А ось внутрішній блок робимо схожим на картку, як на вашому сайті */
-.gsc-comment > .color-bg-primary.border {
-    background-color: var(--giscus-card-background) !important;
-    border: 1px solid var(--giscus-border-color) !important;
-    border-radius: 15px !important;
-    padding: 1rem 1.5rem !important;
-}
-
-/* Заголовок коментаря (автор, час) */
-.gsc-comment-header {
-    margin-bottom: 1rem !important;
-}
-
-.gsc-comment-author span.font-semibold {
-    font-weight: 600 !important; /* Робимо ім'я автора жирнішим */
-}
-
-/* Статус "Власник" */
-.gsc-comment-header span[class*="border-box-border-info"] {
-    background-color: var(--giscus-accent-color-light) !important;
-    color: var(--giscus-accent-color) !important;
-    border-color: var(--giscus-accent-color) !important;
-    font-weight: 600 !important;
-}
-
-/* --- Стилі для кнопок сортування ("Старіші" / "Новіші") --- */
-
-.gsc-right-header .btn {
-    background-color: transparent !important;
-    border: 1px solid var(--giscus-border-color) !important;
-    color: var(--giscus-secondary-text-color) !important;
-    padding: 0.3rem 0.8rem !important;
-    border-radius: 8px !important;
-    transition: all 0.3s ease !important;
-}
-
-.gsc-right-header .btn:hover {
-    border-color: var(--giscus-accent-color) !important;
-    color: var(--giscus-accent-color) !important;
-}
-
-.gsc-right-header .BtnGroup-item--selected .btn {
-    background-color: var(--giscus-accent-color-light) !important;
-    color: var(--giscus-accent-color) !important;
-    border-color: rgba(0, 0, 0, 0) !important;
-    font-weight: bold;
-}
-
-/* --- Футер коментаря (реакції, відповіді) --- */
-
-/* Кнопка "Upvote" (Стрілочка вгору) */
-.gsc-upvote-button {
-    color: var(--giscus-secondary-text-color) !important;
-    transition: color 0.2s ease !important;
-}
-.gsc-upvote-button:hover {
-    color: var(--giscus-accent-color) !important;
-}
-.gsc-upvote-button.has-reacted {
-    color: var(--giscus-accent-color) !important;
-}
-
-/* Кнопка "Написати відповідь" */
-.gsc-reply-box button {
-    background-color: var(--giscus-input-background) !important;
-    border: 1px solid var(--giscus-border-color) !important;
-    border-radius: 10px !important;
-    color: var(--giscus-secondary-text-color) !important;
-    text-align: left !important;
-    transition: all 0.3s ease;
-    margin-top: 1rem !important;
-}
-
-.gsc-reply-box button:hover {
-    border-color: var(--giscus-accent-color) !important;
-    color: var(--giscus-text-color) !important;
-}
-
-/* --- Стилі для форми відповіді --- */
-
-/* Форма відповіді має трохи інший клас */
-.gsc-comment-box-is-reply {
-    margin-top: 1rem !important;
-    border-radius: 15px !important;
-    background-color: var(--giscus-card-background) !important;
-    border: 1px solid var(--giscus-border-color) !important;
-}
-
-/* Кнопка "Скасувати" у формі відповіді */
-.gsc-comment-box-is-reply .btn:not(.btn-primary) {
-    background-color: transparent !important;
-    color: var(--giscus-secondary-text-color) !important;
-    border-color: var(--giscus-border-color) !important;
-    border-radius: 25px !important;
-    font-weight: bold !important;
-    padding: 0.5rem 1rem !important;
-}
-
-.gsc-comment-box-is-reply .btn:not(.btn-primary):hover {
-    border-color: var(--giscus-secondary-text-color) !important;
-    color: var(--giscus-text-color) !important;
-}
+main .gsc-comment-box-textarea-extras { border: 0 !important; background: transparent !important; }

@@ -85,6 +85,8 @@ Object.assign(window.CanvasStrip, {
           (kind === 'stroke' || !AppState.useGradient)));
       });
     }
+    const angle = Number(document.getElementById('gradient-angle').value);
+    document.getElementById('gradient-preview').style.background = 'linear-gradient('+(angle+90)+'deg,'+fill+','+document.getElementById('prop-grad-color2').value+')';
     document.getElementById('well-grad2').style.background = document.getElementById('prop-grad-color2').value;
     document.getElementById('well-glow').style.background = document.getElementById('prop-glow-color').value;
     document.getElementById('chip-use-gradient').classList.toggle('active', AppState.useGradient);
@@ -121,6 +123,7 @@ Object.assign(window.CanvasStrip, {
       lineHeight: Number(document.getElementById('prop-lineheight').value) || 1.2,
       fillColor: document.getElementById('prop-fill-color').value || '#000000',
       useGradient: AppState.useGradient,
+      gradientAngle: Number(document.getElementById('gradient-angle').value),
       gradColor2: document.getElementById('prop-grad-color2').value || '#ff0055',
       strokeWidth: Number(document.getElementById('prop-stroke-width').value) || 0,
       strokeRelative: document.getElementById('prop-stroke-relative').checked,
@@ -145,6 +148,7 @@ Object.assign(window.CanvasStrip, {
   },
 
   syncUIFromSelection() {
+    this.syncEffects();
     const item = AppState.getSelectedItem();
     const txtArea = document.getElementById('prop-text');
     if (!item) {
@@ -174,6 +178,7 @@ Object.assign(window.CanvasStrip, {
       this.syncAlignButtons?.();
       document.getElementById('prop-lineheight').value = s.lineHeight || 1.2;
       document.getElementById('prop-fill-color').value = s.fillColor || '#000000';
+      document.getElementById('gradient-angle').value = s.gradientAngle ?? 90;
       document.getElementById('prop-grad-color2').value = s.gradColor2 || '#ff0055';
       document.getElementById('prop-stroke-width').value = s.strokeWidth || 0;
       document.getElementById('prop-stroke-relative').checked = !!s.strokeRelative;
@@ -263,7 +268,10 @@ Object.assign(window.CanvasStrip, {
     this.updateColorWells();
     const item = AppState.getSelectedItem();
     const st = this.getStyleFromInputs();
-    if (saveToRecents) AppState.addRecentStyle(st);
+    if (saveToRecents) {
+      this.flushRecentStyle();
+      AppState.addRecentStyle(st);
+    }
     if (!item) return;
 
     if (requestedSize !== null && (!Number.isFinite(requestedSize) || requestedSize < 0.25)) return;
@@ -274,11 +282,13 @@ Object.assign(window.CanvasStrip, {
       }
       document.getElementById('prop-fontsize').title = 'Ручний кегль. «Вписати» відновлює автопідбір.';
     }
+    const metricsChanged = requestedSize !== null || ['fontFamily','bold','italic','uppercase','lineHeight','strokeWidth','strokeRelative','glowBlur','textAlign'].some(k=>item.style[k]!==st[k]) ||
+      item.padding !== Number(document.getElementById('prop-padding').value) || item.autoPadding !== document.getElementById('prop-auto-padding').checked;
     item.style = {...item.style, ...st, fontSize: requestedSize ?? item.style.fontSize ?? st.fontSize};
     item.padding = Math.max(0, Number(document.getElementById('prop-padding').value) || 0);
     item.autoPadding = document.getElementById('prop-auto-padding').checked;
     item.angle = Number(document.getElementById('prop-angle').value) || 0;
-    if (this.editingItem !== item && (item.type === 'bubble' || item.fixedFontSize)) AppState.autoFitItemText(item);
+    if (metricsChanged && this.editingItem !== item && (item.type === 'bubble' || item.fixedFontSize)) AppState.autoFitItemText(item);
     const fontInput = document.getElementById('prop-fontsize');
     if (requestedSize === null || Number(fontInput.value) !== item.style.fontSize) fontInput.value = item.style.fontSize;
     this.showLayoutStatus(item);
@@ -319,13 +329,46 @@ Object.assign(window.CanvasStrip, {
     if (toolName !== 'brush') this.cancelBrushStroke?.();
     this.canvas?.classList.toggle('brush-active', toolName === 'brush');
     AppState.activeTool = toolName;
+    this.showBrushBar(toolName);
     this.updateBrushCursor?.();
     document.querySelectorAll('.tool-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tool === toolName);
     });
   },
 
+  insertTitle(data) {
+    const img = new Image();
+    img.onload = () => {
+      const centerWorld = this.screenToWorld(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2);
+      const page = AppState.getPageAtGlobalY(centerWorld.y) || AppState.pages[0];
+      if (!page) return AppDialogs.alert('Спочатку завантажте хоча б одну сторінку скану!');
+      AppState.saveSnapshot();
+      const w = Math.min(page.width * 0.8, img.width);
+      const h = (img.height / img.width) * w;
+      const pngItem = {
+        id: AppState.uid(),
+        pageId: page.id,
+        type: 'png',
+        x: (page.width - w) / 2,
+        y: Math.max(0, centerWorld.y - page.yOffset - h / 2),
+        w,
+        h,
+        angle: 0,
+        pngImg: img,
+        pngDataUrl: data,
+        style: {}
+      };
+      AppState.items.push(pngItem);
+      AppState.selectedId = pngItem.id;
+      this.setTool('pointer');
+      this.markProjectChanged();
+      this.requestRender();
+    };
+    img.src = data;
+  },
+
   bindUIEvents() {
+    this.bindMasks();
     document.getElementById('prop-auto-font-limits').addEventListener('change', e=>{
       const item=AppState.getSelectedItem();
       if(!item){for(const id of ['prop-minfont','prop-maxfont'])document.getElementById(id).disabled=e.target.checked;return;}
@@ -354,16 +397,17 @@ Object.assign(window.CanvasStrip, {
         e.target.value = '';
         if (!files.length) return;
 
-        this.scanImport = (this.scanImport || Promise.resolve()).then(() => load(files)).catch(error =>
-          AppDialogs.alert('Імпорт сканів не завершено: ' + error.message));
+        this.queueImport(() => load(files));
       });
     };
+    document.getElementById('pick-clean').onclick = () => document.getElementById('input-clean-files').click();
     bindScanInput('input-clean-files', files => this.loadPageFiles(files));
-    bindScanInput('input-new-chapter', async files => {
-      if ((AppState.pages.length || AppState.items.length) && !await AppDialogs.confirm('Почати новий розділ? Поточні сторінки, об’єкти та переклад буде замінено. Збережіть проєкт, якщо хочете повернутися до нього.')) return;
-      await this.loadPageFiles(files, false, true);
-      document.getElementById('project-name').value = '';
-      this.markProjectChanged();
+    document.getElementById('input-new-chapter').onclick = () => this.queueImport(async () => {
+      await this.loadPageFiles([],false,true);
+    });
+    document.getElementById('recognize').onclick = () => this.recognizeChapter();
+    document.querySelector('.toolbar-menu-content').addEventListener('click',e=>{
+      if(e.target.closest('button,input')) e.currentTarget.parentElement.open=false;
     });
     bindScanInput('input-orig-files', files => this.loadOrigFiles(files));
     bindScanInput('input-insert-page', files => this.loadPageFiles(files, true));
@@ -372,36 +416,8 @@ Object.assign(window.CanvasStrip, {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const centerWorld = this.screenToWorld(this.canvas.clientWidth / 2, this.canvas.clientHeight / 2);
-          const page = AppState.getPageAtGlobalY(centerWorld.y) || AppState.pages[0];
-          if (!page) return AppDialogs.alert('Спочатку завантажте хоча б одну сторінку скану!');
-          AppState.saveSnapshot();
-          const w = Math.min(page.width * 0.8, img.width);
-          const h = (img.height / img.width) * w;
-          const pngItem = {
-            id: AppState.uid(),
-            pageId: page.id,
-            type: 'png',
-            x: (page.width - w) / 2,
-            y: Math.max(0, centerWorld.y - page.yOffset - h / 2),
-            w,
-            h,
-            angle: 0,
-            pngImg: img,
-            pngDataUrl: reader.result,
-            style: {}
-          };
-          AppState.items.push(pngItem);
-          AppState.selectedId = pngItem.id;
-          this.setTool('pointer');
-          this.markProjectChanged();
-          this.requestRender();
-        };
-        img.src = reader.result;
-      };
+      e.target.value = '';
+      reader.onload = () => this.insertTitle(reader.result);
       reader.readAsDataURL(file);
     });
 
@@ -495,10 +511,31 @@ Object.assign(window.CanvasStrip, {
       });
     });
 
-    ['prop-grad-color2', 'prop-stroke-width', 'prop-stroke-color', 'prop-glow-blur', 'prop-glow-color'].forEach(id => {
-      document.getElementById(id).addEventListener('input', () => this.applyUIStyleToSelected(false));
-      document.getElementById(id).addEventListener('change', () => this.applyUIStyleToSelected(true));
-    });
+    // Wheel ticks and label drags preview every value but share one history entry.
+    let pendingStyle, recentTimer;
+    this.flushRecentStyle = () => {
+      clearTimeout(recentTimer);
+      if (pendingStyle) AppState.addRecentStyle(pendingStyle.style);
+      pendingStyle = null;
+    };
+    window.addEventListener('pagehide', this.flushRecentStyle);
+    for (const id of ['prop-stroke-width', 'prop-glow-blur']) {
+      const field = document.getElementById(id);
+      field.addEventListener('input', () => {
+        if (pendingStyle && (pendingStyle.id !== id || pendingStyle.item !== AppState.selectedId)) {
+          this.flushRecentStyle();
+        }
+        this.applyUIStyleToSelected(false);
+        clearTimeout(recentTimer);
+        pendingStyle = { id, item: AppState.selectedId, style: this.getStyleFromInputs() };
+        recentTimer = setTimeout(this.flushRecentStyle, 600);
+      });
+    }
+    for (const id of ['prop-grad-color2', 'prop-glow-color']) {
+      const field = document.getElementById(id);
+      field.addEventListener('input', () => this.applyUIStyleToSelected(false));
+      field.addEventListener('change', () => this.applyUIStyleToSelected(true));
+    }
 
     const peekBtn = document.getElementById('btn-peek-orig');
     peekBtn.addEventListener('click', () => {
@@ -509,9 +546,26 @@ Object.assign(window.CanvasStrip, {
     document.getElementById('btn-undo').addEventListener('click', () => AppState.undo());
     document.getElementById('btn-redo').addEventListener('click', () => AppState.redo());
     document.getElementById('zoom-label').addEventListener('click', () => {
-      AppState.camera.scale = 1;
-      document.getElementById('zoom-label').textContent = '100%';
-      this.requestRender();
+      if (this.wheelMotion?.frame) cancelAnimationFrame(this.wheelMotion.frame);
+      this.wheelMotion = null;
+      const camera = AppState.camera;
+      const x = this.canvas.clientWidth/2, y = this.canvas.clientHeight/2;
+      const center = this.screenToWorld(x,y);
+      const start = performance.now(), initial = camera.scale;
+      const motion = this.wheelMotion = {reset:true,x:0,y:0,zoom:0,frame:0};
+      const tick = time => {
+        const remaining = Math.max(0,1-(time-start)/220);
+        camera.scale = 1+(initial-1)*remaining**3;
+        camera.x = x-center.x*camera.scale;
+        camera.y = y-center.y*camera.scale;
+        document.getElementById('zoom-label').textContent = Math.round(camera.scale*100)+'%';
+        this.requestRender();
+        if (remaining) motion.frame = requestAnimationFrame(tick);
+        else this.wheelMotion = null;
+      };
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) tick(start+220);
+      else motion.frame = requestAnimationFrame(tick);
+
     });
 
     document.getElementById('btn-save-preset').addEventListener('click', async () => {
@@ -521,7 +575,7 @@ Object.assign(window.CanvasStrip, {
         font: s.fontFamily,
         padding: Number(document.getElementById('prop-padding').value),
         autoPadding: document.getElementById('prop-auto-padding').checked,
-        fill: s.fillColor, useGrad: s.useGradient, grad2: s.gradColor2,
+        fill: s.fillColor, useGrad: s.useGradient, gradientAngle:s.gradientAngle, grad2: s.gradColor2,
         strokeWidth: s.strokeWidth, strokeRelative: s.strokeRelative, strokeColor: s.strokeColor,
         glowBlur: s.glowBlur, glowColor: s.glowColor, bold: s.bold,
         italic: s.italic, underline: s.underline, strike: s.strike, uppercase: s.uppercase
@@ -550,8 +604,9 @@ Object.assign(window.CanvasStrip, {
       const file = e.target.files[0];
       if (!file) return;
       e.target.value = '';
-      const text = await file.text();
-      AppState.parseTranslationText(text);
+      try {
+        AppState.parseTranslationText(/\.docx$/i.test(file.name) ? await readDocx(file) : await file.text());
+      } catch(error) { return AppDialogs.alert('Не вдалося прочитати переклад. '+error.message); }
       this.markProjectChanged();
       this.renderTranslationList();
       this.requestRender();
@@ -593,10 +648,11 @@ Object.assign(window.CanvasStrip, {
     document.getElementById('btn-save-project').addEventListener('click', async (event) => {
       const button = event.currentTarget;
       button.disabled = true;
+      this.activity('Збереження проєкту…');
       try {
         const data = this.draftData();
         const chunks = [];
-        const zip = new TyperZip(async bytes => chunks.push(bytes));
+        const zip = new EditorFiles.Zip(async bytes => chunks.push(bytes));
         const pages = [];
         const compressImages = data.pages.reduce((total, page) => total + (page.cleanBlob?.size || 0) + (page.origBlob?.size || 0), 0) > 25 * 1024 * 1024;
         for (let i = 0; i < data.pages.length; i++) {
@@ -613,7 +669,9 @@ Object.assign(window.CanvasStrip, {
         await zip.close();
         const name = (data.projectName.trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/\.+$/, '') || 'project');
         this.downloadBlob(new Blob(chunks, { type: 'application/zip' }), name + '.typer');
+        this.activity('Файл проєкту готовий',true);
       } catch (error) {
+        this.activity('Помилка збереження',true);
         await AppDialogs.alert('Не вдалося зберегти проєкт: ' + error.message);
       } finally {
         button.disabled = false;
@@ -624,10 +682,10 @@ Object.assign(window.CanvasStrip, {
       const file = e.target.files[0];
       if (!file) return;
       e.target.value = '';
-      this.scanImport = (this.scanImport || Promise.resolve())
-        .then(async () => {
+      this.queueImport(async () => {
           if (!file.name.toLowerCase().endsWith('.typer')) return this.loadProject(JSON.parse(await file.text()));
-          const entries = fflate.unzipSync(new Uint8Array(await file.arrayBuffer()));
+          const zip = await EditorFiles.loadZip();
+          const entries = zip.unzipSync(new Uint8Array(await file.arrayBuffer()));
           if (!entries['project.json']) throw new Error('У файлі немає даних проєкту.');
           const data = JSON.parse(new TextDecoder().decode(entries['project.json']));
           data.pages = data.pages.map(({ cleanPath, origPath, cleanType, origType, ...page }) => {
@@ -635,8 +693,7 @@ Object.assign(window.CanvasStrip, {
             return { ...page, cleanBlob: new Blob([entries[cleanPath]], { type: cleanType }), origBlob: origPath ? new Blob([entries[origPath]], { type: origType }) : null };
           });
           return this.loadProject(data, false, true);
-        })
-        .catch(error => AppDialogs.alert('Не вдалося відкрити проєкт: ' + error.message));
+      });
     });
 
     document.getElementById('btn-restore-project').addEventListener('click', () => {

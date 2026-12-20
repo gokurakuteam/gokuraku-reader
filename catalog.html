@@ -1,31 +1,21 @@
 <section class="catalog-page">
     <!-- 1. Мінімалістичний випадковий тайтл -->
-    <section class="random-showcase-card" id="random-showcase">
-        <div class="showcase-bg-blur" id="sc-bg-blur"></div>
+    <section class="random-showcase-card" id="random-showcase" aria-label="Випадковий тайтл">
         <div class="showcase-content-grid">
-            <div class="showcase-cover-box">
-                <img id="sc-cover" src="" alt="Обкладинка" class="showcase-cover-img">
-            </div>
-            <div class="showcase-details">
-                <div class="showcase-badge-row">
-                    <span class="sc-badge featured">
-                        <i data-lucide="sparkles" style="width: 11px; height: 11px;"></i> Випадковий
-                    </span>
-                    <span class="sc-badge" id="sc-type">Манхва</span>
-                    <span class="sc-badge" id="sc-status">Завершено</span>
-                </div>
+            <img id="sc-cover" alt="" class="showcase-backdrop">
+            <div class="showcase-details" aria-live="polite" aria-atomic="true">
                 <h2 class="showcase-title-text" id="sc-title">Завантаження...</h2>
                 <div class="showcase-meta-line" id="sc-meta-sub">Розділ 1</div>
             </div>
             <div class="showcase-btn-row">
                 <button class="sc-roll-btn" id="sc-roll-btn" type="button" title="Обрати інший випадковий тайтл">
-                    <i data-lucide="rotate-cw" style="width: 14px; height: 14px;"></i> <span>Інший</span>
+                    <i data-lucide="rotate-cw" style="width: 18px; height: 18px;"></i> <span>Інший</span>
                 </button>
                 <a id="sc-read-link" href="#" class="sc-read-btn" title="Читати">
-                    <i data-lucide="book-open" style="width: 14px; height: 14px;"></i> <span>Читати</span>
+                    <i data-lucide="book-open" style="width: 18px; height: 18px;"></i> <span>Читати</span>
                 </a>
-                <button class="showcase-close" id="sc-close-btn" type="button" title="Згорнути">
-                    <i data-lucide="x" style="width: 15px; height: 15px;"></i>
+                <button class="showcase-close" id="sc-close-btn" type="button" aria-label="Згорнути" title="Згорнути">
+                    <i data-lucide="x" style="width: 20px; height: 20px;"></i>
                 </button>
             </div>
         </div>
@@ -36,11 +26,10 @@
         <!-- Формат -->
         <div class="b-module">
             <div class="b-module-label">
-                <i data-lucide="layers" style="width: 13px; height: 13px;"></i>
-                <span>Формат:</span>
+                <span>Формат</span>
             </div>
             <div class="b-chips-row" data-filter-group="type">
-                <button type="button" class="b-filter-chip active" data-type="all">Всі</button>
+                <button type="button" class="b-filter-chip active" data-type="all">Усі</button>
                 <button type="button" class="b-filter-chip" data-type="Манхва">Манхва</button>
                 <button type="button" class="b-filter-chip" data-type="Манґа">Манґа</button>
                 <button type="button" class="b-filter-chip" data-type="Маньхва">Маньхва</button>
@@ -51,11 +40,10 @@
         <!-- Статус -->
         <div class="b-module">
             <div class="b-module-label">
-                <i data-lucide="activity" style="width: 13px; height: 13px;"></i>
-                <span>Статус:</span>
+                <span>Статус</span>
             </div>
             <div class="b-chips-row" data-filter-group="status">
-                <button type="button" class="b-filter-chip active" data-status="all">Всі</button>
+                <button type="button" class="b-filter-chip active" data-status="all">Усі</button>
                 <button type="button" class="b-filter-chip" data-status="Виходить">Виходить</button>
                 <button type="button" class="b-filter-chip" data-status="Завершено">Завершено</button>
                 <button type="button" class="b-filter-chip" data-status="Закинуто">Закинуто</button>
@@ -65,14 +53,13 @@
         <!-- Обсяг (розділи) -->
         <div class="b-module">
             <div class="b-module-label">
-                <i data-lucide="clock" style="width: 13px; height: 13px;"></i>
-                <span>Обсяг:</span>
+                <span>Розділи</span>
             </div>
             <div class="b-chips-row" data-filter-group="length">
-                <button type="button" class="b-filter-chip active" data-len="all">Будь-який</button>
-                <button type="button" class="b-filter-chip" data-len="short">&lt; 10 розділів</button>
-                <button type="button" class="b-filter-chip" data-len="medium">10–50 розділів</button>
-                <button type="button" class="b-filter-chip" data-len="long">50+ розділів</button>
+                <button type="button" class="b-filter-chip active" data-len="all">Усі</button>
+                <button type="button" class="b-filter-chip" data-len="short">&lt; 10</button>
+                <button type="button" class="b-filter-chip" data-len="medium">10–50</button>
+                <button type="button" class="b-filter-chip" data-len="long">50+</button>
             </div>
         </div>
     </section>
@@ -92,27 +79,33 @@
                 </div>
             </div>
 
-            <!-- Підрядок інструментів: Лічильник результатів + Сортування + Вигляд -->
+            <!-- Підрядок інструментів: Сортування + Вигляд -->
             <div class="catalog-sub-toolbar">
-                <div class="catalog-counter-text">
-                    Знайдено: <strong id="catalog-count-num">0</strong> тайтлів
-                </div>
                 <div class="ht-actions-wrap">
                     <!-- Сортування -->
-                    <select id="catalog-sort" class="ht-sort-select" aria-label="Сортування">
-                        <option value="newest">За оновленням</option>
-                        <option value="chapters">За кількістю розділів</option>
-                        <option value="az">За назвою (А-Я)</option>
-                        <option value="za">За назвою (Я-А)</option>
-                    </select>
+                    <div id="catalog-sort" class="catalog-sort">
+                        <button type="button" class="ht-sort-select" aria-expanded="false" aria-controls="catalog-sort-options">
+                            <i data-lucide="arrow-down-wide-narrow" aria-hidden="true"></i>
+                            <span>За оновленням</span>
+                            <i data-lucide="chevron-down" aria-hidden="true"></i>
+                        </button>
+                        <div id="catalog-sort-options" role="group" aria-label="Сортування" hidden>
+                            <button type="button" value="newest">За оновленням</button>
+                            <button type="button" value="mu">Рейтинг MangaUpdates</button>
+                            <button type="button" value="readers">Рейтинг Gokuraku</button>
+                            <button type="button" value="chapters">За кількістю розділів</button>
+                            <button type="button" value="az">За назвою (А-Я)</button>
+                            <button type="button" value="za">За назвою (Я-А)</button>
+                        </div>
+                    </div>
 
                     <!-- Перемикач режиму відображення (Сітка / Список) -->
                     <div class="view-toggle-pill">
                         <button type="button" class="vt-btn active" id="vt-grid" title="Сітка постерів 2:3">
-                            <i data-lucide="layout-grid" style="width: 14px; height: 14px;"></i>
+                            <i data-lucide="layout-grid" style="width: 16px; height: 16px;"></i>
                         </button>
                         <button type="button" class="vt-btn" id="vt-stream" title="Детальний список">
-                            <i data-lucide="stretch-horizontal" style="width: 14px; height: 14px;"></i>
+                            <i data-lucide="stretch-horizontal" style="width: 16px; height: 16px;"></i>
                         </button>
                     </div>
                 </div>
@@ -140,44 +133,10 @@
                     <span>Жанри</span>
                 </div>
                 <div class="genre-search-field">
-                    <input type="text" id="sidebar-genre-search" placeholder="Пошук жанрів..." autocomplete="off">
+                    <input type="text" id="sidebar-genre-search" aria-label="Пошук жанрів" placeholder="Пошук жанрів" autocomplete="off">
                 </div>
                 <div class="genre-chips-wrap" id="sidebar-genre-chips">
                     <!-- Заповнюється динамічно через catalog.js -->
-                </div>
-            </div>
-
-            <!-- Формат -->
-            <div class="cs-section">
-                <div class="cs-section-title"><span>Тип</span></div>
-                <div class="b-chips-row" id="sidebar-type-chips">
-                    <button type="button" class="b-filter-chip active" data-type="all">Всі</button>
-                    <button type="button" class="b-filter-chip" data-type="Манхва">Манхва</button>
-                    <button type="button" class="b-filter-chip" data-type="Манґа">Манґа</button>
-                    <button type="button" class="b-filter-chip" data-type="Маньхва">Маньхва</button>
-                    <button type="button" class="b-filter-chip" data-type="Роман">Роман</button>
-                </div>
-            </div>
-
-            <!-- Статус -->
-            <div class="cs-section">
-                <div class="cs-section-title"><span>Статус</span></div>
-                <div class="b-chips-row" id="sidebar-status-chips">
-                    <button type="button" class="b-filter-chip active" data-status="all">Всі</button>
-                    <button type="button" class="b-filter-chip" data-status="Виходить">Виходить</button>
-                    <button type="button" class="b-filter-chip" data-status="Завершено">Завершено</button>
-                    <button type="button" class="b-filter-chip" data-status="Закинуто">Закинуто</button>
-                </div>
-            </div>
-
-            <!-- Обсяг (розділи) -->
-            <div class="cs-section">
-                <div class="cs-section-title"><span>Обсяг</span></div>
-                <div class="b-chips-row" id="sidebar-length-chips">
-                    <button type="button" class="b-filter-chip active" data-len="all">Будь-який</button>
-                    <button type="button" class="b-filter-chip" data-len="short">&lt; 10</button>
-                    <button type="button" class="b-filter-chip" data-len="medium">10–50</button>
-                    <button type="button" class="b-filter-chip" data-len="long">50+</button>
                 </div>
             </div>
         </aside>
