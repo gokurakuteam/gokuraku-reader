@@ -7,6 +7,17 @@ let heroSlides = [];
 let heroThumbs = [];
 let heroPills = [];
 let paused = false;
+let visible = false;
+let observer;
+
+export function disposeCarousel() {
+    clearInterval(heroTimer);
+    observer?.disconnect();
+    visible = false;
+    heroSlides = [];
+    heroThumbs = [];
+    heroPills = [];
+}
 const reducedMotion = window.gokuMotion;
 
 function loadArt(image, primary, fallback) {
@@ -85,7 +96,7 @@ window.addEventListener('motionchange', resetTimer);
 function resetTimer() {
     if (heroTimer) clearInterval(heroTimer);
     const hero = document.querySelector('.hero-showcase');
-    if (document.hidden || reducedMotion.matches || paused || heroSlides.length < 2 || !hero ||
+    if (!visible || document.hidden || reducedMotion.matches || paused || heroSlides.length < 2 || !hero ||
         hero.matches(':hover') && matchMedia('(hover: hover)').matches ||
         hero.querySelector('.hero-content:focus-within')) return;
     heroTimer = setInterval(() => {
@@ -108,10 +119,7 @@ export async function setupDynamicCarousel() {
         if (switcher) switcher.innerHTML = '';
         if (mobileSwitcher) mobileSwitcher.innerHTML = '';
 
-        heroSlides = [];
-        heroThumbs = [];
-        heroPills = [];
-        if (heroTimer) clearInterval(heroTimer);
+        disposeCarousel();
 
         // Відбираємо 5 цікавинок випадковим чином
         const selectedItems = [...carouselItems].sort(() => 0.5 - Math.random()).slice(0, 5);
@@ -200,6 +208,16 @@ export async function setupDynamicCarousel() {
         }
 
         const hero = slidesContainer.closest('.hero-showcase');
+        if ('IntersectionObserver' in window) {
+            observer = new IntersectionObserver(([entry], source) => {
+                if (source !== observer || !hero.isConnected) return;
+                visible = entry.isIntersecting;
+                resetTimer();
+            });
+            observer.observe(hero);
+        } else {
+            visible = true;
+        }
         const playback = hero.querySelector('.hero-playback');
         paused = false;
         function updatePlayback() {

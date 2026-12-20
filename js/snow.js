@@ -11,20 +11,26 @@ function syncSnow() {
     });
 
     const layer = document.querySelector('.snowfall');
-    if (!enabled || window.gokuMotion.matches || document.hidden) {
+    if (!enabled || window.gokuMotion.matches) {
         layer?.remove();
         return;
     }
-    if (layer?.dataset.motion === document.documentElement.dataset.motion) return;
+    const light = window.gokuMotion.light;
+    // Every second particle carries a smaller companion on the same transform.
+    const density = light ? Math.min(28, innerWidth / 30) : Math.min(80, innerWidth / 16);
+    const count = Math.ceil(density * 2 / 3);
+    const layout = document.documentElement.dataset.motion + ':' + count;
+    if (layer?.dataset.layout === layout) {
+        layer.classList.toggle("paused", document.hidden);
+        return;
+    }
     layer?.remove();
 
     const snow = document.createElement('div');
     snow.className = 'snowfall';
     snow.setAttribute('aria-hidden', 'true');
-    snow.dataset.motion = document.documentElement.dataset.motion;
-    const count = window.gokuMotion.light
-        ? Math.min(28, Math.ceil(window.innerWidth / 30))
-        : Math.min(80, Math.ceil(window.innerWidth / 16));
+    snow.dataset.layout = layout;
+    snow.classList.toggle("paused", document.hidden);
     for (let i = 0; i < count; i++) {
         const flake = document.createElement('i');
         const depth = Math.random();
@@ -32,6 +38,11 @@ function syncSnow() {
         flake.style.left = (i + Math.random()) / count * 100 + '%';
         flake.style.width = 2 + depth * 4 + 'px';
         flake.style.opacity = 0.35 + depth * 0.6;
+        if (i % 2 === 0) {
+            const x = (Math.random() * 18 + 10) * (i % 4 ? -1 : 1);
+            const y = Math.random() * 36 - 18;
+            flake.style.setProperty('--companion', x + 'px ' + y + 'px 0 -0.5px #fff9');
+        }
         flake.style.animationDuration = duration + 's';
         flake.style.animationDelay = -Math.random() * duration + 's';
         snow.append(flake);
@@ -40,6 +51,14 @@ function syncSnow() {
 }
 
 export function initSnow() {
+    let width = innerWidth;
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+        if (width === innerWidth) return;
+        width = innerWidth;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(syncSnow, 180);
+    });
     window.addEventListener('motionchange', syncSnow);
     document.addEventListener('visibilitychange', syncSnow);
     syncSnow();

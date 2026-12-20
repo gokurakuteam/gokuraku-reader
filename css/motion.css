@@ -52,6 +52,7 @@
     transform: none;
     transition: none;
 }
+:root[data-motion="light"] .skeleton-shimmer::after,
 :root[data-motion="light"] .page-wrapper.loading::before,
 :root[data-motion="light"] .profile-shapes span { animation: none; }
 :root[data-motion="off"] .hero-playback { display: none; }

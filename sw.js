@@ -1,9 +1,9 @@
-const CACHE_NAME = 'gokuraku-cache-v31';
+const CACHE_NAME = 'gokuraku-cache-v32';
 const SCOPE = new URL(self.registration.scope);
 const ESSENTIAL_ASSETS = [
   './', 'index.html', 'js/motion.js', 'css/motion.css', '404.html', 'offline.html', 'css/offline.css', 'js/library.js', 'icons/icon-192.png', 'reader.html', 'main.js', 'catalog.js',
   'storage-manager.js', 'data-manager.js', 'support-zsu-block.js', 'js/vendor/purify.es.mjs',
-  'js/vendor/lucide.min.js', 'js/community.js', 'js/editions.js', 'js/vendor/marked.mjs', 'js/vendor/fflate.min.js', 'js/book-import.js', 'js/github.js', 'js/cloud.js', 'js/publications.js', 'js/publisher.js', 'js/publisher-picker.js', 'js/supabase-config.js', 'js/vendor/supabase.mjs', 'images/page-seam.svg', 'images/page-seam-light.svg', 'icons/icon-256.ico',
+  'js/vendor/lucide.min.js', 'js/community.js', 'js/editions.js', 'js/vendor/marked.mjs', 'js/vendor/fflate.min.js', 'js/book-import.js', 'js/github.js', 'js/cloud.js', 'js/publications.js', 'js/publisher.js', 'js/publisher-picker.js', 'js/supabase-config.js', 'js/vendor/supabase.mjs', 'images/snow-cap.svg', 'images/page-seam.svg', 'images/page-seam-light.svg', 'icons/icon-256.ico',
   ...['theme','main','home','catalog','title','reader','cabinet','404'].map(name => 'css/' + name + '.css'),
   ...['offline','router','components','snow','theme','backup','carousel','clicker','ui',
       'pdf-generator','epub-generator','lazy-loader','page-sweep','transition-manager'].map(name => 'js/' + name + '.js')

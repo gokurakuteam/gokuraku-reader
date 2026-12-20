@@ -745,7 +745,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 card.setAttribute('last-chapter', [`Розділ ${lastCh}`, label(manga)].filter(Boolean).join(' · '));
                 card.setAttribute('status', manga.status || 'Виходить');
 
-                if (!switchingView && index < 12) {
+                if (!switchingView && !window.gokuMotion.matches && index < (window.gokuMotion.light ? 6 : 12)) {
                     card.classList.add('manga-card-animate');
                     card.style.animationDelay = `${index * 0.02}s`;
                 }

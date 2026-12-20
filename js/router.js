@@ -7,7 +7,7 @@ import { initBackup } from './backup.js';
 import { loadMangaData, fetchMangaDetails, getAllManga, getMangaById, getLatestUpdates, getChapterById } from '../data-manager.js';
 import { getReaderSettings, getBookmarks, isBookmarked, addBookmark, removeBookmark, getHistory, addChapterToHistory, removeAllChaptersFromHistory, clearAllHistory, addCategory, deleteCategory, getMangaCategory, getSelectedCover, saveSelectedCover, getEffectiveCover, getAutoCover, isChapterRead } from '../storage-manager.js';
 import { initCatalog } from '../catalog.js';
-import { setupDynamicCarousel } from './carousel.js';
+import { disposeCarousel, setupDynamicCarousel } from './carousel.js';
 import { enableListSwipes, setupTabs, timeAgo, renderChapterList, updateReadButton, getStatusClass, handleChapterListClicks, showBookmarkModal, updateBookmarkButton, showCategoryManagerModal, initReaderSettings, initReaderHeaderBehavior, showCustomConfirm } from './ui.js';
 import { mountFeed } from './community.js';
 import { initClicker } from './clicker.js';
@@ -902,6 +902,7 @@ export async function handleNavigation() {
     
     const main = document.querySelector('main');
     
+    disposeCarousel();
     const direction = beginNavigation(previousPageName, pageName);
 
     if (routes[pageName]) {

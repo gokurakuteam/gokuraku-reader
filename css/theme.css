@@ -100,24 +100,27 @@ html[data-theme="light"] {
 }
 .snowfall i {
     position: absolute;
-    top: -8px;
+    top: -26px;
     aspect-ratio: 1;
     border-radius: 50%;
     background: white;
-    box-shadow: 0 0 4px #91bde6;
+    box-shadow: var(--companion, 0 0 transparent), 0 0 4px #91bde6;
     animation: snow-fall linear infinite;
 }
+[data-motion="light"] .snowfall i { box-shadow: var(--companion, none); }
+.snowfall.paused i, [data-slide] .snowfall i { animation-play-state: paused; }
 .snowfall i:nth-child(even) { --drift: -32px; }
 @keyframes snow-fall {
     0% { transform: translate(0, 0); }
-    50% { transform: translate(var(--drift, 32px), 51vh); }
-    100% { transform: translate(0, 102vh); }
+    50% { transform: translate(var(--drift, 32px), calc(50vh + 26px)); }
+    100% { transform: translate(0, calc(100vh + 52px)); }
 }
 body:has(.reader-page) .snowfall { display: none; }
 @media (prefers-reduced-motion: reduce) {
     .snowfall { display: none; }
 }
 
+[data-motion="light"].snowy { --snow-shadow: none; }
 .snowy :where(.random-showcase-card, .settings-list, .side-widget, .slicer-card, .title-cover) {
     position: relative;
 }
@@ -128,7 +131,7 @@ body:has(.reader-page) .snowfall { display: none; }
     height: 16px;
     border-radius: inherit;
     background: url("../images/snow-cap.svg") repeat-x center top;
-    filter: drop-shadow(0 1px 1px #4775a250);
+    filter: var(--snow-shadow, drop-shadow(0 1px 1px #4775a250));
     pointer-events: none;
     z-index: 12;
 }
