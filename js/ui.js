@@ -407,7 +407,7 @@ export function enableListSwipes(list, { history = false } = {}) {
     list.addEventListener('pointerdown', e => {
         suppressClick = false;
         const row = e.target.closest(rowSelector);
-        if (!mobile.matches || !row || !e.isPrimary || e.button !== 0) return;
+        if (!mobile.matches || !row || row.classList.contains('removing') || !e.isPrimary || e.button !== 0) return;
         if (!row.dataset.reveal) closeMenu();
         const start = row.dataset.reveal === reveal ? 60 : row.dataset.reveal ? -116 : 0;
         drag = { row, id: e.pointerId, x: e.clientX, y: e.clientY, start, width: row.offsetWidth };
@@ -437,8 +437,13 @@ export function enableListSwipes(list, { history = false } = {}) {
             drag.row.setPointerCapture(e.pointerId);
             drag.row.classList.add('dragging');
         }
-        const shift = Math.max(history ? 0 : -116, Math.min(drag.width, drag.start + dx));
-        drag.row.classList.toggle('swipe-ready', shift >= drag.width * commitFraction);
+        // Keep the action threshold tied to finger travel as resistance increases.
+        const travel = drag.start + dx;
+        const limit = travel < 0 ? 116 : 60;
+        const excess = Math.max(0, Math.abs(travel) - limit);
+        const shift = history && travel < 0 ? 0
+            : Math.sign(travel) * (Math.abs(travel) - excess + excess / (1 + excess / drag.width));
+        drag.row.classList.toggle('swipe-ready', travel >= drag.width * commitFraction);
         drag.row.style.setProperty('--shift', direction * shift + 'px');
     });
 
@@ -487,7 +492,7 @@ export function enableListSwipes(list, { history = false } = {}) {
     });
 }
 
-export function handleChapterListClicks(manga) {
+export function handleChapterListClicks(manga, onReadChange) {
     const chapterListUl = document.querySelector('.chapter-list ul');
     if (chapterListUl) {
         enableListSwipes(chapterListUl);
@@ -516,6 +521,7 @@ export function handleChapterListClicks(manga) {
                 eyeIcon.setAttribute('aria-pressed', eyeIcon.classList.contains('read'));
                 chapterItem.removeAttribute('data-reveal');
                 updateReadButton(manga);
+                onReadChange?.();
             }
 
             const copyBtn = target.closest('.copy-chapter-btn');
@@ -585,6 +591,7 @@ export function handleChapterListClicks(manga) {
             
             renderChapterList(manga, chapterSortOrder);
             updateReadButton(manga);
+            onReadChange?.();
         });
     }
 }
@@ -763,7 +770,7 @@ export function showCustomAlert(message) {
     });
 }
 
-export function showCustomConfirm(message) {
+export function showCustomConfirm(message, { destructive = false } = {}) {
     return new Promise(resolve => {
         const overlay = document.createElement('div');
         overlay.className = 'custom-dialog-overlay';
@@ -776,6 +783,11 @@ export function showCustomConfirm(message) {
                 </div>
             </div>
         `;
+        if (destructive) {
+            const confirm = overlay.querySelector('#dialog-ok');
+            confirm.classList.add('destructive');
+            confirm.textContent = 'Видалити';
+        }
         document.body.appendChild(overlay);
         overlay.querySelector('#dialog-cancel').addEventListener('click', () => { overlay.remove(); resolve(false); });
         overlay.querySelector('#dialog-ok').addEventListener('click', () => { overlay.remove(); resolve(true); });

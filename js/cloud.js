@@ -162,6 +162,8 @@ function render() {
         sub.textContent = 'Увійдіть для синхронізації, оцінок і коментарів.';
     }
     identity.append(name, sub);
+    const badge = profileCard.querySelector('.admin-badge');
+    if (user && badge) identity.append(badge);
     const actions = document.createElement('span');
     actions.className = 'profile-actions';
     const tools = document.createElement('a');

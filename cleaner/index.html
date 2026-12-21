@@ -43,7 +43,8 @@
   </div>
   <div popover id="quick" class="floating-panel">
     <label>Розмір <output id="diameter"></output><input id="quick-size" type="range" min="2" max="240"></label>
-    <label>Колір <input type="color" id="quick-color"></label>
+    <div aria-label="Розмір у пікселях"><button data-size="4">4</button><button data-size="12">12</button><button data-size="32">32</button><button data-size="64">64</button><button data-size="128">128</button></div>
+    <div><label>Колір <input type="color" id="quick-color"></label><button class="button tonal" id="pick-now">Піпетка</button></div>
     <div><button class="button tonal" id="paint-now">Пензель</button> <button class="button tonal" id="mask-now">ШІ-маска</button></div>
   </div>
   <main class="workspace">

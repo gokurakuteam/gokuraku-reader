@@ -584,8 +584,15 @@ export function initClicker() {
             );
             if (result.golden) note('Золоте слово · ×' + bonus());
         } else if (btn.dataset.panel) {
+            if (panel === btn.dataset.panel) return;
             panel = btn.dataset.panel;
             shop();
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                stock.animate([
+                    { opacity: 0, transform: 'translateY(6px)' },
+                    { opacity: 1, transform: 'translateY(0)' },
+                ], { duration: 200, easing: 'ease-out' });
+            }
         } else if (btn.dataset.buy) {
             buy(btn.dataset.buy);
             stage();

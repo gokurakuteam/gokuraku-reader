@@ -519,6 +519,13 @@ h2 {
     background-color: var(--accent-color);
     color: var(--background-dark);
 }
+.custom-dialog-actions .button.destructive {
+    background-color: #bc232d;
+    color: #fff;
+}
+.custom-dialog-actions .button.destructive:is(:hover, :focus-visible) {
+    box-shadow: 0 4px 16px rgb(188 35 45 / 30%);
+}
 .custom-dialog-actions .button:hover {
     transform: translateY(-2px);
     filter: brightness(1.1);

@@ -990,3 +990,12 @@ textarea:focus, input:focus, select:focus {
 #ai-info { flex-basis:100%; text-align:center }
 .toolbar-menu-content small { color:var(--muted); padding:7px 8px 2px; border-top:1px solid var(--outline) }
 .canvas-viewport:has(#mask-mode:not([hidden]) option[value=wand]:checked) #main-canvas { cursor:crosshair }
+
+#main-canvas.sampling { cursor:crosshair !important }
+.sample-loupe {
+  position:fixed; z-index:9999; pointer-events:none; overflow:hidden;
+  background:#18191c; color:white; border:2px solid white; border-radius:12px;
+  box-shadow:0 3px 14px #0006; text-align:center; font:600 12px/24px monospace;
+}
+.sample-loupe canvas { display:block; width:105px; height:105px; image-rendering:pixelated; border-bottom:4px solid var(--sample) }
+.sample-loupe::after { content:""; position:absolute; left:49px; top:49px; width:7px; height:7px; outline:1px solid white; box-shadow:0 0 0 2px black }

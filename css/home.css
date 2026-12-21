@@ -600,28 +600,25 @@ html[data-theme="light"] .update-info h3 {
     position: relative;
     z-index: 2;
     flex-shrink: 0;
-    font-size: 0.82rem;
-    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: 1rem 0.55rem 0.55rem 1rem;
+    background: color-mix(in srgb, var(--accent-color) 24%, var(--card-background));
     color: var(--text-light);
-    background: rgba(20, 18, 24, 0.65);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    padding: 0.4rem 0.85rem;
-    border-radius: 100px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-    transition: border-color 0.3s ease;
 }
-.update-card:hover .update-time-pill,
-.updates .update-list li a:hover .update-time {
-    border-color: var(--accent-color);
-}
-html[data-theme="light"] .update-time-pill,
-html[data-theme="light"] .updates .update-time {
-    background: rgba(255, 255, 255, 0.85);
-    color: #1D1B20;
-    border-color: rgba(0, 0, 0, 0.12);
+.update-time-pill::before, .updates .update-time::before {
+    content: "";
+    width: 1rem;
+    height: 1rem;
+    background: var(--accent-color);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 6.5V12l3.5 2'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* САЙДБАР: Лідери оновлень тижня */

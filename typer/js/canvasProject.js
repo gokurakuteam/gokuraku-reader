@@ -219,7 +219,7 @@ Object.assign(window.CanvasStrip, {
     const optionalNumbers = (entry, keys) => keys.every(key => entry[key] == null || Number.isFinite(entry[key]));
     const optionalStrings = (entry, keys) => keys.every(key => entry[key] == null || typeof entry[key] === 'string');
     const validStyle = style => record(style) &&
-      optionalNumbers(style, ['fontSize', 'lineHeight', 'strokeWidth', 'glowBlur','gradientAngle']) &&
+      optionalNumbers(style, ['fontSize', 'lineHeight', 'strokeWidth', 'textBlur', 'glowBlur','gradientAngle']) &&
       optionalStrings(style, ['fontFamily', 'textAlign', 'fillColor', 'gradColor2', 'strokeColor', 'glowColor']) &&
       (!style.useGradient || [style.fillColor, style.gradColor2].every(color =>
         !color || CSS.supports('color', color)));
@@ -274,7 +274,7 @@ Object.assign(window.CanvasStrip, {
     'Некоректний рядок перекладу.');
     check(presets.every(preset => record(preset) && typeof preset.name === 'string' &&
       optionalStrings(preset, ['font', 'autoType', 'fill', 'grad2', 'strokeColor', 'glowColor']) &&
-      optionalNumbers(preset, ['strokeWidth', 'glowBlur', 'size', 'padding']) &&
+      optionalNumbers(preset, ['strokeWidth', 'textBlur', 'glowBlur', 'size', 'padding']) &&
       (preset.autoTypes === undefined || (Array.isArray(preset.autoTypes) && preset.autoTypes.every(id)))),
     'Некоректний стиль.');
     check(activeTransIndex === undefined || (Number.isInteger(activeTransIndex) &&

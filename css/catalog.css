@@ -110,12 +110,12 @@
 }
 .showcase-btn-row > .sc-read-btn {
     padding: 0 24px;
-    background: color-mix(in srgb, var(--accent-color) 25%, var(--card-background));
-    color: var(--text-light);
+    background: var(--accent-color);
+    color: var(--on-accent-color);
     font-weight: 700;
 }
 .showcase-btn-row > .sc-read-btn:hover {
-    background: color-mix(in srgb, var(--accent-color) 36%, var(--card-background));
+    background: color-mix(in srgb, var(--accent-color) 92%, var(--on-accent-color));
 }
 .showcase-btn-row > :focus-visible {
     outline: 3px solid var(--text-light);
@@ -126,7 +126,19 @@
 }
 @media (prefers-reduced-motion: no-preference) {
     .showcase-btn-row > * {
-        transition: border-radius 160ms ease, background-color 160ms ease;
+        transition: border-radius 220ms ease, background-color 160ms ease,
+                    transform 260ms cubic-bezier(.2, 1.5, .4, 1);
+    }
+    @media (hover: hover) {
+        .showcase-btn-row > .sc-read-btn:hover {
+            border-radius: 16px;
+            transform: scale(1.04);
+        }
+    }
+    .showcase-btn-row > .sc-read-btn:active {
+        border-radius: 12px;
+        transform: scale(.94);
+        transition-duration: 90ms;
     }
 }
 

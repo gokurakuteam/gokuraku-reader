@@ -189,6 +189,9 @@ export function addAllChaptersToHistory(mangaId) {
         volumeNumber: ch.volume,
         timestamp: now
     }));
+    // Keep the furthest chapters when the history limit applies.
+    chaptersToAdd.sort((a, b) => Number(b.volumeNumber) - Number(a.volumeNumber)
+        || Number(b.chapterNumber) - Number(a.chapterNumber));
     const updatedHistory = [...chaptersToAdd, ...history];
     if (updatedHistory.length > 500) updatedHistory.length = 500;
     saveHistory(updatedHistory);
@@ -336,8 +339,7 @@ export function getAutoCover(manga) {
             || chapters.find(c => String(c.chapter) === String(h.chapterId));
         const volume = ch?.volume ?? h.volumeNumber;
         if (volume != null && Number.isFinite(Number(volume))) {
-            targetVol = Number(volume);
-            break;
+            targetVol = targetVol === null ? Number(volume) : Math.max(targetVol, Number(volume));
         }
     }
 

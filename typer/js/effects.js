@@ -6,8 +6,18 @@ Object.assign(CanvasStrip, {
 
   paintEffect(ctx,item) {
     const fx=item.effects;
-    if (!fx) return this.paintText(ctx,item);
     ctx.save();
+    const blur = item.style?.textBlur;
+    if (blur > 0) {
+      // Canvas filters use device pixels, including when drawing a warped bitmap.
+      const {a,b} = ctx.getTransform();
+      ctx.filter = `blur(${Math.min(50,blur) * Math.hypot(a,b)}px)`;
+    }
+    if (!fx) {
+      this.paintText(ctx,item);
+      ctx.restore();
+      return;
+    }
     const {w,h} = item;
     if (fx.contour && item.contour) {
       const {rows,step} = item.contour;

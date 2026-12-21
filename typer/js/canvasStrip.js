@@ -46,6 +46,7 @@ window.CanvasStrip = {
     });
     this.requestRender();
     document.fonts.addEventListener('loadingdone',()=>{
+      TextEngine.punctuationCache.clear();
       this.maskCache = this.warpCache = this.textPlacementCache = null;
       this.requestRender();
     });

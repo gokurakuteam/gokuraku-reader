@@ -120,22 +120,32 @@ body:has(.reader-page) .snowfall { display: none; }
     .snowfall { display: none; }
 }
 
-[data-motion="light"].snowy { --snow-shadow: none; }
-.snowy :where(.random-showcase-card, .settings-list, .side-widget, .slicer-card, .title-cover) {
+
+.snowy :where(.community-grid, .random-showcase-card, .settings-list, .side-widget, .slicer-card, .title-cover) {
     position: relative;
 }
-.snowy :is(.hero-showcase, .community-card, .random-showcase-card, .settings-list, .side-widget, .slicer-card, .title-cover)::after {
+.snowy :is(.hero-showcase, .community-grid, .random-showcase-card, .settings-list, .side-widget, .slicer-card, .title-cover)::after {
     content: "";
     position: absolute;
     inset: 0 0 auto;
-    height: 16px;
-    border-radius: inherit;
+    height: 14px;
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
     background: url("../images/snow-cap.svg") repeat-x center top;
-    filter: var(--snow-shadow, drop-shadow(0 1px 1px #4775a250));
+    clip-path: inset(0 round 18px 18px 0 0);
     pointer-events: none;
     z-index: 12;
 }
 
+
+.snowy :is(.btn-primary, .btn-secondary, .btn-catalog-link, .sv-res-btn,
+    .title-actions .button, .title-page .tabs, .reader-nav .button,
+    .reader-header.is-top, .reader-header:not(.is-top) .reader-header-pill) {
+    background-image: url("../images/snow-cap.svg");
+    background-size: 180px 7px;
+    background-repeat: repeat-x;
+    background-position: center top;
+}
 
 .gh-panel {
     display: flex;
@@ -228,9 +238,17 @@ body:has(.reader-page) .snowfall { display: none; }
     border: 1px solid color-mix(in srgb, var(--accent-color) 18%, transparent);
     background: linear-gradient(110deg, var(--profile-tint), var(--card-background) 65%);
 }
-.profile-card header { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.profile-card header {
+    display: flex;
+    flex: 1 1 200px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
 .profile-card h2 {
-    margin: 0 0 6px;
+    margin: 0;
     text-align: start;
     text-transform: none;
     letter-spacing: -.025em;
@@ -238,6 +256,8 @@ body:has(.reader-page) .snowfall { display: none; }
     line-height: 1.2;
 }
 .profile-card p {
+    order: 1;
+    flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

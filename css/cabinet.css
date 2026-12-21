@@ -185,9 +185,18 @@
                 box-shadow var(--motion-duration-micro) ease;
 }
 
+:root { --history-delete: #ff7777; }
+html[data-theme="light"] { --history-delete: #bc232d; }
+
+.history-clear-btn,
+.history-list .chapter-menu button,
+.history-list .chapter-menu svg {
+    color: var(--history-delete);
+}
+
 .history-clear-btn:hover {
-    border-color: #ff6b6b;
-    color: #ff6b6b;
+    border-color: var(--history-delete);
+    color: var(--history-delete);
     background: rgba(255, 107, 107, 0.08);
     transform: translateY(-2px);
     box-shadow: 0 4px 15px rgba(255, 107, 107, 0.18);
@@ -230,8 +239,6 @@
 }
 
 .history-row.removing {
-    opacity: 0;
-    transform: translateX(40px);
     pointer-events: none;
 }
 
@@ -312,6 +319,9 @@
 }
 
 .history-btn-remove {
+    color: var(--history-delete);
+    background: color-mix(in srgb, currentColor 12%, var(--card-background));
+    border-color: color-mix(in srgb, currentColor 35%, transparent);
     position: relative;
     display: grid;
     place-items: center;
@@ -337,8 +347,47 @@
     right: 24px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .history-btn-remove {
+        --trash-transition: transform 320ms cubic-bezier(.2, 1.65, .4, 1), scale 130ms ease,
+            background-color 160ms ease, color 160ms ease, border-radius 180ms ease;
+        transition: var(--trash-transition);
+    }
+
+    .history-btn-remove svg {
+        transition: rotate 280ms cubic-bezier(.2, 1.6, .4, 1);
+    }
+
+    .history-row.swipe-ready .history-btn-remove svg {
+        rotate: -12deg;
+    }
+
+    .history-btn-remove:active,
+    .custom-dialog-actions .button.destructive:active {
+        scale: .92;
+    }
+}
+
+@media (width > 768px) {
+    .history-btn-remove:is(:hover, :focus-visible) {
+        background: var(--history-delete);
+        color: var(--background-dark);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .history-btn-remove:is(:hover, :focus-visible) {
+            transform: scale(1.1);
+        }
+
+        .history-btn-remove:is(:hover, :focus-visible) svg {
+            rotate: -12deg;
+        }
+    }
+}
+
 @media (max-width: 768px) {
     .history-row {
+        border-radius: 24px;
         container-type: inline-size;
         overflow: hidden;
         touch-action: pan-y pinch-zoom;
@@ -356,6 +405,13 @@
     }
 
     .history-row:is(.swipe-ready, .swipe-hint)::before {
+        opacity: 1;
+        translate: 0;
+    }
+
+    .history-row::before {
+        opacity: 0;
+        translate: 10px 0;
         content: "Видалити з історії";
         position: absolute;
         right: 16px;
@@ -363,23 +419,38 @@
         transform: translateY(-50%);
         max-width: 32%;
         font-size: .875rem;
-        color: var(--accent-color);
+        color: var(--history-delete);
         pointer-events: none;
     }
 
-    .history-row.swipe-ready .history-btn-remove {
+    .history-row.swipe-ready .history-btn-remove,
+    .history-row.removing .history-btn-remove {
+        color: var(--background-dark);
+        background: var(--history-delete);
         border-radius: 16px;
         transform: scale(1.12);
     }
 
-    .history-row.swipe-ready {
-        background: color-mix(in srgb, var(--accent-color) 18%, transparent);
-        border-radius: 24px;
+    .history-row:is(.swipe-ready, .removing) {
+        background: color-mix(in srgb, var(--history-delete) 18%, transparent);
     }
 
     @media (prefers-reduced-motion: no-preference) {
+        .history-row {
+            transition: background-color 180ms ease;
+        }
+
+        .history-row::before {
+            transition: opacity 130ms ease, translate 240ms cubic-bezier(.2, 1.4, .35, 1);
+        }
+
         .history-row:not(.dragging) > * {
-            transition: translate 280ms cubic-bezier(.2, .85, .25, 1);
+            transition: translate 390ms cubic-bezier(.2, 1.4, .35, 1), var(--trash-transition, opacity 180ms ease);
+        }
+
+        .history-row.removing > * {
+            translate: -100% 0;
+            transition: translate 180ms ease-in, var(--trash-transition, opacity 180ms ease);
         }
 
         .history-row.swipe-hint > * {
@@ -721,7 +792,9 @@
 .ink-order details, .ink-game small, #ink-note, #ink-stock p { font-size: .86rem; line-height: 1.5; }
 .ink-order details { margin-top: 14px; text-align: left; }
 .ink-order summary { cursor: pointer; font-weight: 650; }
-.ink-tabs { gap: 4px; }
+.ink-tabs { gap: 4px; margin-bottom: 16px; }
+#ink-stock > :first-child { margin-top: 0; }
+#ink-stock > :last-child { margin-bottom: 0; }
 .ink-tabs button { flex: 1 auto; border-radius: 6px; padding: 10px 3px; }
 .ink-tabs button:first-child { border-radius: 24px 6px 6px 24px; }
 .ink-tabs button:last-child { border-radius: 6px 24px 24px 6px; }
@@ -1071,3 +1144,38 @@
 #clicker-score { overflow-wrap:anywhere; }
 .bet-controls input { appearance:textfield; }
 .bet-controls input::-webkit-inner-spin-button { appearance:none; }
+
+.admin-badge {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    width: fit-content;
+    padding: .35rem .75rem;
+    border-radius: 2rem;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    font-size: .82rem;
+    font-weight: 700;
+}
+
+.publisher .pub-sections { grid-template-columns: repeat(2,minmax(0,1fr)); margin-bottom: 16px; }
+.pub-stats { min-width: 0; display: grid; gap: 14px; }
+.pub-stats > div { overflow: auto; max-height: 55vh; }
+.pub-stats table { width: 100%; border-collapse: collapse; text-align: left; }
+.pub-stats :is(th,td) { padding: 12px; border-bottom: 1px solid var(--border-color); }
+.pub-stats th { position: sticky; top: 0; background: var(--card-background); }
+.pub-stats button { justify-self: end; }
+.draft-reader { margin: auto; width: min(96vw, 880px); max-height: 94dvh; border: 0; padding: 0; border-radius: 20px; color: inherit; background: var(--card-background); }
+.draft-reader::backdrop { background: #000b; }
+.draft-reader header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 8px; padding: 12px; background: var(--card-background); }
+.draft-reader :is(h2,article,a) { display: block; padding: 20px; overflow-wrap: anywhere; }
+.draft-reader article { white-space: pre-wrap; line-height: 1.7; }
+.draft-reader img { width: 100%; display: block; }
+.publisher :is([data-read],.draft-reader button,.pub-stats button) {
+    padding: 10px 16px;
+    color: var(--text-light);
+    background: var(--tint);
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    cursor: pointer;
+}
+.publisher .draft-reader button:last-child { background: var(--accent-color); color: var(--on-accent-color); }

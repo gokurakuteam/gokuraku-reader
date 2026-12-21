@@ -345,7 +345,30 @@ async function openPage(target, importedBitmap) {
   }
 }
 
+let previousTool = 'paint';
+window.editorPicker = {
+  target(field) {
+    if (field !== $('quick-color')) return field;
+    $('quick').hidePopover();
+    return $('color');
+  },
+  start() {
+    const before = selectedTool;
+    chooseTool('pick');
+    return () => {
+      if (selectedTool === 'pick') chooseTool(before);
+      hideLoupe();
+    };
+  },
+  sample(event) {
+    if (!activePage() || operation || !sheet.contains(event.target)) return;
+    const {x,y} = point(event);
+    return sampledColor(Math.floor(x), Math.floor(y));
+  }
+};
+
 function chooseTool(tool) {
+  if (tool === 'pick' && selectedTool !== 'pick') previousTool = selectedTool;
   selectedTool = tool;
   sheet.dataset.tool = tool;
   cursor.hidden = true;
@@ -545,7 +568,7 @@ viewport.addEventListener('pointerdown', (event) => {
   if (tool === 'pick') {
     $('color').value = sampledColor(clamp(Math.floor(pos.x), 0, picture.width - 1), clamp(Math.floor(pos.y), 0, picture.height - 1));
     syncColor();
-    if (!temporary) chooseTool('paint');
+    if (!temporary) chooseTool(previousTool);
     showCursor(event);
     return;
   }
@@ -581,6 +604,9 @@ viewport.addEventListener('contextmenu', (event) => {
   $('quick-size').value = $('size').value;
   $('quick-color').value = $('color').value;
   $('diameter').value = $('size').value + ' px';
+  for (const button of panel.querySelectorAll('[id$="-now"]')) {
+    button.setAttribute('aria-pressed', String(button.id === selectedTool + '-now'));
+  }
   panel.showPopover();
   panel.style.left = Math.max(0, Math.min(event.clientX, innerWidth - panel.offsetWidth - 8)) + 'px';
   panel.style.top = Math.max(0, Math.min(event.clientY, innerHeight - panel.offsetHeight - 8)) + 'px';
@@ -1150,7 +1176,13 @@ for (const id of ['size','color']) {
     $('diameter').value = $('size').value + ' px';
   };
 }
-for (const tool of ['paint','mask']) $(tool + '-now').onclick = () => {
+for (const button of $('quick').querySelectorAll('[data-size]')) {
+  button.onclick = () => {
+    $('quick-size').value = button.dataset.size;
+    $('quick-size').dispatchEvent(new Event('input'));
+  };
+}
+for (const tool of ['paint','mask','pick']) $(tool + '-now').onclick = () => {
   chooseTool(tool);
   $('quick').hidePopover();
 };

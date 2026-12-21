@@ -1,3 +1,4 @@
+import { localMinute, releaseTime } from './release-time.mjs';
 import { setupPicker } from './publisher-picker.js';
 import { editions } from './editions.js';
 import { communitySession } from './cloud.js';
@@ -11,6 +12,7 @@ window.addEventListener('reader-auth', () => {
     const tab = document.querySelector('[data-tab="admin"]');
     if (tab?.classList.contains('active')) document.querySelector('[data-tab="bookmarks"]')?.click();
     tab?.remove();
+    document.querySelector('.admin-badge')?.remove();
     document.querySelector('.publisher')?.remove();
     const profile = document.querySelector('.profile-card');
     if (profile) setTimeout(() => mountPublisher(profile), 0);
@@ -24,17 +26,26 @@ export async function mountPublisher(profile) {
     if (data === true) await loadMangaData();
     const tabs = document.querySelector('.tabs:has([data-tab="bookmarks"])');
     if (!tabs || version !== generation || data !== true || !profile.isConnected || document.querySelector('.publisher')) return;
+    const badge = document.createElement('span');
+    badge.className = 'admin-badge';
+    badge.textContent = 'Адміністратор сайту';
+    (profile.querySelector("header") || profile).append(badge);
     const tab = document.createElement('button');
     tab.className = 'tab-link';
     tab.dataset.tab = 'admin';
     tab.title = tab.ariaLabel = 'Редакція';
-    tab.innerHTML = '<i class="tab-icon" data-lucide="book-open-check"></i><span>Редакція</span>';
+    tab.innerHTML = '<svg class="tab-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21h14a2 2 0 0 0 2-2V3H7v16a2 2 0 0 1-4 0V8h4M11 7h6v4h-6zM11 15h6M11 18h4"/></svg><span>Редакція</span>';
     tabs.querySelector('[data-tab="clicker"]').before(tab);
     const panel = document.createElement('section');
     panel.id = 'admin';
     panel.setAttribute('aria-label', 'Редакція');
     panel.className = 'publisher tab-content';
     panel.innerHTML = `
+      <div class="publish-modes pub-sections">
+        <button type="button" aria-pressed="true">Публікації</button>
+        <button type="button" aria-pressed="false">Статистика</button>
+      </div>
+      <section class="pub-stats" hidden></section>
       <form>
         <fieldset>
           <div class="publish-modes">
@@ -76,6 +87,17 @@ export async function mountPublisher(profile) {
               <label>Том<input name="volume" type="number" min="0" max="9999" value="1" required></label>
               <label>Розділ<input name="number" type="number" min="0" max="999999" step="any" placeholder="1 або 1.5" required></label>
             </div>
+            <label data-visibility>Доступ<select name="visibility">
+              <option value="publish">Випуск для читачів</option>
+              <option value="draft">Чернетка · лише адміністратори</option>
+            </select></label>
+            <div class="publish-row" data-schedule>
+              <label>Час випуску · порожньо — зараз<input type="datetime-local" name="release"></label>
+              <label>Часовий пояс<select name="zone">
+                <option value="Europe/Berlin">Німеччина · Берлін</option>
+                <option value="Europe/Kyiv">Україна · Київ</option>
+              </select></label>
+            </div>
             <label>Назва розділу (необов’язково)<input name="chapterName" maxlength="180"></label>
             <label>Вміст<select name="format"><option value="keep" hidden>Залишити без змін</option><option value="pages">Сторінки</option><option value="text">Текст роману</option><option value="link">Зовнішнє посилання</option></select></label>
           </fieldset>
@@ -113,6 +135,7 @@ export async function mountPublisher(profile) {
             <ol></ol>
           </div>
           </div><div class="pub-actions">
+          <button type="button" data-read hidden>Читати чернетку</button>
           <button type="button" data-reset hidden>Скинути зміни</button>
           <button type="submit" class="button button-primary">Опублікувати</button></div>
         </fieldset>
@@ -125,6 +148,7 @@ export async function mountPublisher(profile) {
     window.lucide?.createIcons({root: panel});
     if (location.hash === '#cabinet?tab=admin') tab.click();
     const form = panel.querySelector('form');
+    setupStats(panel, client);
     const fields = form.elements;
     const value = name => fields.namedItem(name).value.trim();
     const status = form.querySelector('p');
@@ -132,12 +156,16 @@ export async function mountPublisher(profile) {
     const list = form.querySelector('ol');
     const images = form.querySelector('.publish-images');
     const drop = images.querySelector('label');
-    const books = [...getAllManga()].sort((a,b) => a.title.localeCompare(b.title,'uk'));
+    const books = getAllManga().map(book => ({...book})).sort((a,b) => a.title.localeCompare(b.title,'uk'));
     const renderPicker = setupPicker(form, books);
     const selected = () => books.find(m => m.id === Number(value('manga')));
     const isBook = () => value('mode').endsWith('title');
     const editing = () => value('mode').startsWith('edit-');
     const current = () => selected()?.chapters.find(c => c.id === Number(value('existing')));
+    const privateChapter = () => current()?.draft || current()?.releaseAt;
+    const draftMode = () => !isBook() && value('visibility') === 'draft';
+    fields.visibility.onchange = () => syncMode(false);
+    fields.release.oninput = () => syncMode(false);
     const submit = form.querySelector('[type=submit]');
     let ready = null;
     const isText = () => !isBook() && value('format') === 'text';
@@ -216,7 +244,11 @@ export async function mountPublisher(profile) {
         folder.parentElement.hidden = isBook();
         submit.disabled = !show;
         submit.hidden = !show;
-        submit.textContent = editing() ? 'Зберегти зміни' : 'Опублікувати';
+        const locked = editing() && !privateChapter();
+        form.querySelector('[data-visibility]').hidden = locked;
+        fields.release.disabled = form.querySelector('[data-schedule]').hidden = locked || draftMode();
+        form.querySelector('[data-read]').hidden = !chooseChapter || !current()?.draft;
+        submit.textContent = draftMode() ? 'Зберегти чернетку' : current()?.draft && !value('release') ? 'Опублікувати зараз' : editing() ? 'Зберегти зміни' : !isBook() && value('release') ? 'Запланувати' : 'Опублікувати';
         fields.format.options[0].hidden = !chooseChapter || !!current()?.pages?.length || !!current()?.externalUrl;
         fields.story.parentElement.hidden = fields.story.disabled = !isText();
         fields.story.required = isText();
@@ -239,6 +271,8 @@ export async function mountPublisher(profile) {
         fields.external.value = c?.externalUrl || '';
         fields.volume.value = c?.volume ?? ready?.chapters.at(-1)?.volume ?? 1;
         fields.number.value = c?.chapter ?? Math.floor(Number(ready?.chapters.at(-1)?.chapter ?? 0)) + 1;
+        fields.visibility.value = c?.draft ? 'draft' : 'publish';
+        fields.release.value = c?.releaseAt ? localMinute(c.releaseAt, value('zone')) : '';
         fields.chapterName.value = c?.title ?? '';
         fields.format.value = c ? c.externalUrl ? 'link' : files.length ? 'pages' : 'keep' : ready?.type === 'Роман' ? 'text' : 'pages';
         fields.story.value = c?.story || '';
@@ -275,6 +309,53 @@ export async function mountPublisher(profile) {
             status.textContent = 'Посилання скопійовано.';
         } catch { fields.external.select(); }
     };
+    form.querySelector('[data-read]').onclick = () => {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'draft-reader';
+        dialog.innerHTML = '<header><button type="button">Закрити</button><button type="button">Опублікувати зараз</button></header><h2></h2>';
+        dialog.querySelector('h2').textContent = 'Чернетка · Розділ ' + value('number') + ' ' + value('chapterName');
+        const [close, publish] = dialog.querySelectorAll('button');
+        close.onclick = () => dialog.close();
+        publish.onclick = () => {
+            dialog.close();
+            fields.visibility.value = 'publish';
+            fields.release.value = '';
+            syncMode(false);
+            form.requestSubmit();
+            fields.visibility.value = 'draft';
+            syncMode(false);
+        };
+        const urls = [];
+        dialog.onclose = () => {
+            urls.forEach(url => URL.revokeObjectURL(url));
+            dialog.remove();
+        };
+        panel.append(dialog);
+        dialog.showModal();
+        if (linkMode()) {
+            const link = document.createElement('a');
+            link.textContent = 'Відкрити зовнішній розділ';
+            if (/^https?:\/\//i.test(value('external'))) link.href = value('external');
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            dialog.append(link);
+        } else if (images.hidden) {
+            const story = document.createElement('article');
+            story.textContent = value('story');
+            dialog.append(story);
+        } else for (const file of files) {
+            const image = new Image();
+            image.alt = file.name;
+            dialog.append(image);
+            if (file.preview || !file.url) {
+                Promise.resolve(file.preview || file).then(blob => {
+                    if (!dialog.open) return;
+                    image.src = URL.createObjectURL(blob);
+                    urls.push(image.src);
+                }).catch(() => { image.alt = 'Сторінка недоступна'; });
+            } else image.src = file.url;
+        }
+    };
     fields.existing.onchange = fill;
     fields.format.onchange = () => syncMode(false);
     let request = 0;
@@ -289,10 +370,21 @@ export async function mountPublisher(profile) {
         try {
             await fetchMangaDetails(book.id);
             if (token !== request) return;
+            const source = getAllManga().find(m => m.id === book.id);
+            const { data: pending, error } = await client.rpc('reader_scheduled', {title_id:book.id});
+            if (token !== request) return;
+            if (error) {
+                status.textContent = 'Не вдалося отримати розклад. Перевірте publishing.sql у Supabase.';
+                return;
+            }
+            Object.assign(book, source, { chapters: [...source.chapters, ...pending.map(c => ({
+                ...c, pages:c.pages.map(key => mediaHost + '/' + key)
+            }))].sort((a,b) => a.volume-b.volume || a.chapter-b.chapter) });
             ready = book;
             for (const c of [...book.chapters].reverse()) {
                 fields.existing.add(new Option('Том ' + c.volume + ' · Розділ ' + c.chapter +
-                    (c.title ? ' — ' + c.title : ''), c.id));
+                    (c.title ? ' — ' + c.title : '') + (c.draft ? ' · Чернетка' : c.releaseAt ? ' · Заплановано на ' +
+                    localMinute(c.releaseAt, 'Europe/Kyiv').replace('T',' ') + ' (Київ)' : ''), c.id));
             }
             fill();
             if (editing() && !book.imported && book.id < 1000000 && (isBook() || !book.chapters.some(c => c.id >= 1000000))) {
@@ -335,18 +427,28 @@ export async function mountPublisher(profile) {
                 const dialog = document.createElement('dialog');
                 dialog.className = 'pub-preview';
                 const full = new Image();
-                full.src = file.url || URL.createObjectURL(file);
+                if (file.preview) file.preview.then(blob => {
+                    if (dialog.open) full.src = URL.createObjectURL(blob);
+                }).catch(() => dialog.close());
+                else full.src = file.url || URL.createObjectURL(file);
                 dialog.append(full);
                 dialog.onclick = () => dialog.close();
                 dialog.onclose = () => {
-                    if (!file.url) URL.revokeObjectURL(full.src);
+                    if (!file.url || file.preview) URL.revokeObjectURL(full.src);
                     dialog.remove();
                 };
                 panel.append(dialog);
                 dialog.showModal();
             };
             preview.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); preview.click(); } };
-            preview.src = url;
+            if (url.startsWith(mediaHost + '/scheduled/') && privateChapter()) {
+                file.preview ??= worker('/preview' + url.slice(mediaHost.length));
+                file.preview.then(blob => {
+                    if (!row.isConnected) return;
+                    preview.onload = () => URL.revokeObjectURL(preview.src);
+                    preview.src = URL.createObjectURL(blob);
+                }).catch(() => preview.onerror());
+            } else preview.src = url;
             preview.alt = '';
             const label = document.createElement('span');
             label.textContent = (i+1) + '. ' + file.name + (file.size ? ' · ' + (file.size/1048576).toFixed(2) + ' МіБ' : '');
@@ -441,9 +543,9 @@ export async function mountPublisher(profile) {
             redirect: 'error', signal: AbortSignal.timeout(90000)
         });
         if (!response.ok) throw Error('R2 · HTTP ' + response.status + '. Перевірте Worker і права адміністратора.');
-        return response.json();
+        return route.startsWith('/preview/') ? response.blob() : response.json();
     }
-    const uploaded = new WeakMap();
+    const uploads = [new WeakMap(), new WeakMap()];
     form.onsubmit = async event => {
         event.preventDefault();
         if (fields[0].disabled || submit.disabled) return;
@@ -457,6 +559,13 @@ export async function mountPublisher(profile) {
         const item = book ? { mode:'title', title, genres, kind:value('kind'), status:value('status'), description:value('description') }
             : { mode:'chapter', title, manga:manga?.id, volume, number, story:text ? value('story') : '', pages:[] };
         try {
+            if (!book && (!editing() || privateChapter())) {
+                if (draftMode()) item.draft = true;
+                else if (value('release')) {
+                    item.releaseAt = releaseTime(value('release'), value('zone'));
+                    if (Date.parse(item.releaseAt) <= Date.now()) throw Error('Виберіть майбутній час випуску.');
+                } else if (editing()) item.releaseAt = null;
+            }
             item.teams = Array.from(partners.children, row => ({
                 name:row.children[0].value.trim(), url:row.children[1].value.trim()
             }));
@@ -493,7 +602,12 @@ export async function mountPublisher(profile) {
             if (!book && !(editing() && +current().volume === volume && +current().chapter === number) && manga.chapters.some(c => c.id !== item.id && +c.volume === volume && +c.chapter === number)) throw Error('Такий розділ уже є в цьому томі.');
             if (text ? !item.story : !images.hidden && !files.length && !(book && editing())) throw Error('Додайте текст або зображення.');
             const summary = book ? title : manga.title + ' · Том ' + volume + ', розділ ' + number;
-            if (!confirm((editing() ? 'Зберегти зміни в «' : 'Опублікувати «') + summary + '» для всіх читачів?')) return;
+            if (item.draft) {
+                status.textContent = 'Зберігаємо чернетку…';
+            } else if (item.releaseAt) {
+                if (!confirm('Запланувати «' + summary + '» на ' + value('release').replace('T',' ') +
+                    ' (' + fields.zone.selectedOptions[0].text + ')? До випуску розділ бачитимуть лише адміністратори.')) return;
+            } else if (!confirm((editing() && !privateChapter() ? 'Зберегти зміни в «' : 'Опублікувати «') + summary + '» для всіх читачів?')) return;
             fields[0].disabled = true;
             const primary = images.hidden ? [] : files;
             const queue = [...primary, ...gallery.map(g => g.file)];
@@ -512,13 +626,14 @@ export async function mountPublisher(profile) {
                         continue;
                     }
                     status.textContent = 'Завантаження ' + (keys.length+1) + ' / ' + queue.length + ' · ' + file.name;
+                    const uploaded = uploads[Number(!!(item.releaseAt || item.draft))];
                     if (!uploaded.has(file)) {
                         const blob = await webp(file);
                         if (blob.size > 16 * 1024 * 1024) throw Error(file.name + ' перевищує 16 МіБ після конвертації.');
                         available -= blob.size;
                         if (available < 0) throw Error('Перевищено ліміт сховища 9,5 ГБ.');
-                        const { key } = await worker('/upload', blob);
-                        if (!/^pages\/[a-f0-9]{64}\.webp$/.test(key)) throw Error('Некоректна відповідь R2.');
+                        const { key } = await worker(item.releaseAt || item.draft ? '/schedule' : '/upload', blob);
+                        if (!/^(pages|scheduled)\/[a-f0-9]{64}\.webp$/.test(key)) throw Error('Некоректна відповідь R2.');
                         uploaded.set(file, key);
                     }
                     keys.push(uploaded.get(file));
@@ -534,10 +649,35 @@ export async function mountPublisher(profile) {
                 if (first?.startsWith(mediaHost + '/pages/')) item.cover = first.slice(mediaHost.length+1);
             }
             if (!panel.isConnected) return;
-            status.textContent = 'Публікація…';
-            const { data: id, error } = await client.rpc(book ? 'reader_publish_v3' : 'reader_publish_v2', { item });
+            status.textContent = item.draft ? 'Зберігаємо чернетку…' : item.releaseAt ? 'Плануємо випуск…' : 'Публікація…';
+            const { data: id, error } = await client.rpc(book ? 'reader_publish_v3' : 'reader_publish_v5', { item });
             if (error?.code === 'PGRST202') throw Error('Оновіть publishing.sql у Supabase.');
             if (error) throw Error(error.code === '23505' ? 'Такий запис уже існує.' : 'Supabase · ' + error.message);
+            if (item.draft) {
+                fields.mode.value = 'edit-chapter';
+                await selectBook();
+                if (ready === manga) {
+                    fields.existing.value = id;
+                    fill();
+                    status.textContent = 'Чернетку збережено. Її бачать лише адміністратори.';
+                }
+                return;
+            }
+            if (item.releaseAt) {
+                const time = value('release');
+                const zone = value('zone');
+                form.reset();
+                fields.mode.value = 'chapter';
+                fields.manga.value = manga.id;
+                fields.zone.value = zone;
+                await selectBook();
+                if (ready === manga) {
+                    fields.release.value = time;
+                    syncMode(false);
+                    status.textContent = 'Заплановано · ' + summary + '. Можна додати наступний розділ на той самий час.';
+                }
+                return;
+            }
             const url = new URL('./', location.href);
             url.hash = 'title?id=' + (book && !editing() ? id : manga.slug || manga.id);
             location.replace(url.href);
@@ -563,4 +703,62 @@ async function webp(file) {
         if (blob?.type !== 'image/webp') throw Error('Не вдалося конвертувати ' + file.name);
         return blob;
     } finally { bitmap.close(); }
+}
+
+function setupStats(panel, client) {
+    const [editor, stats] = panel.querySelectorAll('.pub-sections button');
+    const form = panel.querySelector('form');
+    const section = panel.querySelector('.pub-stats');
+    let request = 0;
+    function switchView(show) {
+        editor.setAttribute('aria-pressed', String(!show));
+        stats.setAttribute('aria-pressed', String(show));
+        form.hidden = show;
+        section.hidden = !show;
+        section.replaceChildren();
+        return ++request;
+    }
+    editor.onclick = () => switchView(false);
+    stats.onclick = async () => {
+        const token = switchView(true);
+        section.textContent = 'Завантажуємо статистику…';
+        const { data, error } = await client.rpc('reader_editor_stats');
+        if (request !== token || !panel.isConnected) return;
+        if (error) {
+            section.textContent = 'Статистика недоступна. Перевірте права адміністратора та скрипти community.sql і publishing.sql.';
+            return;
+        }
+        section.innerHTML = '<button type="button">Оновити</button><h3>Активність за тайтлами</h3><div></div><small>Включно з розділами й уподобаннями коментарів. Видалені коментарі не враховано.</small><h3></h3><input type="search" aria-label="Пошук за GitHub-логіном" placeholder="Пошук за GitHub-логіном"><div></div>';
+        section.querySelector('button').onclick = stats.onclick;
+        const [titles, users] = section.querySelectorAll('div');
+        function table(container, headers, rows) {
+            if (!rows.length) {
+                container.textContent = 'Немає записів';
+                return;
+            }
+            const grid = document.createElement('table');
+            const head = grid.createTHead().insertRow();
+            for (const label of headers) {
+                const th = document.createElement('th');
+                th.textContent = label;
+                head.append(th);
+            }
+            const body = grid.createTBody();
+            for (const values of rows) {
+                const row = body.insertRow();
+                for (const cell of values) row.insertCell().append(String(cell));
+            }
+            container.replaceChildren(grid);
+        }
+        const names = new Map(getAllManga().map(m => [String(m.id),m.title]));
+        table(titles, ['Тайтл','Коментарі','Реакції','Уподобання','Оцінки'], data.titles.map(t =>
+            [names.get(t.manga) || '№ ' + t.manga,t.comments,t.reactions,t.likes,t.ratings]));
+        section.querySelectorAll('h3')[1].textContent = 'Зареєстровані користувачі · ' + data.users.length;
+        const search = section.querySelector('input');
+        search.oninput = () => table(users, ['GitHub','Реєстрація','Роль'], data.users
+            .filter(u => (u.login || '').toLowerCase().includes(search.value.trim().toLowerCase().replace(/^@/,'')))
+            .map(u => [u.login ? '@' + u.login : 'Без логіна', new Date(u.joined).toLocaleDateString('uk-UA'),
+                u.admin ? 'Адміністратор' : 'Читач']));
+        search.oninput();
+    };
 }

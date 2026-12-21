@@ -181,6 +181,7 @@ window.AppState = {
       stroke: style.strokeColor || '#ffffff',
       strokeWidth: style.strokeWidth || 0,
       glowColor: style.glowColor || '#00e5ff',
+      textBlur: style.textBlur || 0,
       glowBlur: style.glowBlur || 0
     };
     const key = JSON.stringify(entry);

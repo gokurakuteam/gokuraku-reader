@@ -57,6 +57,7 @@
         add('Обводка, px', 'strokeWidth', 'number', preset.strokeWidth ?? 0, {min:0,max:150,step:0.1});
         add('Пропорційно до кегля (%)', 'strokeRelative', 'checkbox', preset.strokeRelative);
         add('Колір обводки', 'strokeColor', 'color', preset.strokeColor || '#ffffff');
+        add('Розмиття, px', 'textBlur', 'number', preset.textBlur ?? 0, {min:0,max:50,step:0.5});
         add('Світіння, px', 'glowBlur', 'number', preset.glowBlur ?? 0, {min:0,max:150,step:0.1});
         add('Колір світіння', 'glowColor', 'color', preset.glowColor || '#00e5ff');
         add('Жирний', 'bold', 'checkbox', preset.bold);

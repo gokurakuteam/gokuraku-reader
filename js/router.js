@@ -262,6 +262,8 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
             const titleHeaderEl = main.querySelector('.title-header');
             
             const setCover = (url, isInitial = false) => {
+                if (!isInitial && url === currentCoverUrl) return;
+                currentCoverUrl = url;
                 if (isInitial) {
                     if (coverImgEl) coverImgEl.src = url;
                     if (bgImageDiv) bgImageDiv.style.backgroundImage = `url(${url})`;
@@ -416,7 +418,7 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
 
                 updateReadButton(manga);
                 renderChapterList(manga, 'desc');
-                handleChapterListClicks(manga);
+                handleChapterListClicks(manga, () => setCover(getEffectiveCover(manga)));
             } else {
                 if (readButton) readButton.style.display = 'none';
                 if (chapterActions) chapterActions.style.display = 'none';
@@ -847,7 +849,7 @@ async function renderCabinetHistory(main) {
     if (clearBtn) {
         clearBtn.style.display = 'inline-flex';
         clearBtn.onclick = async () => {
-            const confirmed = await showCustomConfirm('Ви впевнені, що хочете очистити всю історію читання?');
+            const confirmed = await showCustomConfirm('Ви впевнені, що хочете очистити всю історію читання?', { destructive: true });
             if (confirmed) {
                 clearAllHistory();
                 await renderCabinetHistory(main);
@@ -862,17 +864,28 @@ async function renderCabinetHistory(main) {
             e.stopPropagation();
             const mangaId = parseInt(btn.dataset.mangaId);
             const card = btn.closest('.history-row');
+            const mobile = matchMedia('(max-width: 768px)').matches;
+            if (!mobile && !await showCustomConfirm('Видалити цей тайтл з історії читання?', { destructive: true })) return;
+
             btn.disabled = true;
-            if (card) {
+            if (card && !window.gokuMotion.matches) {
+                const height = card.offsetHeight;
+                const gap = getComputedStyle(historyContainer).rowGap;
                 card.classList.add('removing');
-                setTimeout(async () => {
-                    removeAllChaptersFromHistory(mangaId);
-                    await renderCabinetHistory(main);
-                }, 250);
-            } else {
-                removeAllChaptersFromHistory(mangaId);
-                await renderCabinetHistory(main);
+                const frames = mobile ? [
+                    { height: height + 'px', opacity: 1 },
+                    { height: height + 'px', opacity: 0, offset: 0.55 },
+                    { height: '0px', marginBottom: '-' + gap, opacity: 0 }
+                ] : [
+                    { opacity: 1 },
+                    { opacity: 0, transform: 'translateX(40px)' }
+                ];
+                await card.animate(frames, {
+                    duration: mobile ? 340 : 250, easing: 'ease-out', fill: 'forwards'
+                }).finished.catch(() => {});
             }
+            removeAllChaptersFromHistory(mangaId);
+            await renderCabinetHistory(main);
         });
     });
 

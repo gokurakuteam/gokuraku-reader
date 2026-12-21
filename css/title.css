@@ -58,18 +58,38 @@
 }
 
 .title-meta-info .meta-tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
     background-color: var(--card-background);
     color: var(--text-light);
-    padding: 0.4rem 0.8rem;
-    border-radius: 8px;
+    padding: 0.4rem 0.95rem;
+    border-radius: 100px;
     font-size: 0.9rem;
-    font-weight: 500;
+    font-weight: 600;
     border: 1px solid var(--border-color);
 }
 
+.title-meta-info .status-ongoing { --status-tone: #28a745; }
+.title-meta-info .status-completed { --status-tone: #398cff; }
+.title-meta-info .status-frozen { --status-tone: var(--secondary-text); }
+
+.title-meta-info .status-tag {
+    background-color: color-mix(in srgb, var(--status-tone, var(--accent-color)) 16%, var(--card-background)) !important;
+    color: var(--text-light) !important;
+    border-color: transparent;
+    gap: 0.5rem;
+}
+
+.title-meta-info .status-tag:not(:empty)::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--status-tone, var(--accent-color));
+}
+
 .title-meta-info .team-tag {
-    display: inline-flex;
-    align-items: center;
     text-decoration: none;
     color: var(--accent-color);
     border-color: var(--accent-color);
@@ -342,10 +362,14 @@
 
     .chapter-list li > * {
         translate: var(--shift, 0) 0;
-        transition: translate 280ms cubic-bezier(.2, .85, .25, 1);
+        transition: translate 390ms cubic-bezier(.2, 1.4, .35, 1);
     }
 
     .chapter-list li.dragging > * { transition: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .chapter-list li > * { transition: none; }
+    }
 
     .chapter-content {
         display: flex;

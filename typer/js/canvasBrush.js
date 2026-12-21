@@ -11,7 +11,7 @@ Object.assign(window.CanvasStrip, {
       color.disabled = mode.value !== 'color';
       this.setTool('brush');
     };
-    color.oninput = () => this.setTool('brush');
+    color.oninput = () => { if (AppState.activeTool !== 'eyedropper') this.setTool('brush'); };
     canvas.addEventListener('pointerdown', e => {
       if (!e.isPrimary || e.button !== 0 || this.dragState || this.spacePressed ||
           AppState.showingOriginal || AppState.activeTool !== 'brush') return;

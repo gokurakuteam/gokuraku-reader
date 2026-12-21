@@ -235,6 +235,7 @@ Object.assign(window.CanvasStrip, {
         if (r.grad2) document.getElementById('prop-grad-color2').value = r.grad2;
         document.getElementById('prop-stroke-width').value = r.strokeWidth || 0;
         document.getElementById('prop-stroke-color').value = r.stroke || '#ffffff';
+        document.getElementById('prop-text-blur').value = r.textBlur || 0;
         document.getElementById('prop-glow-blur').value = r.glowBlur || 0;
         document.getElementById('prop-glow-color').value = r.glowColor || '#00e5ff';
         this.applyUIStyleToSelected(false);
@@ -339,6 +340,7 @@ Object.assign(window.CanvasStrip, {
     document.getElementById('prop-stroke-width').value = p.strokeWidth || 0;
     document.getElementById('prop-stroke-relative').checked = !!p.strokeRelative;
     document.getElementById('prop-stroke-color').value = p.strokeColor || '#ffffff';
+    document.getElementById('prop-text-blur').value = p.textBlur || 0;
     document.getElementById('prop-glow-blur').value = p.glowBlur || 0;
     document.getElementById('prop-glow-color').value = p.glowColor || '#00e5ff';
     document.getElementById('toggle-bold').classList.toggle('active', !!p.bold);

@@ -41,6 +41,10 @@ Object.assign(window.CanvasStrip, {
 
     this.updatePageImages(viewTop, viewBottom);
     this.scanLayerView = { x: cam.x, y: cam.y, scale: cam.scale, original };
+    const theme = getComputedStyle(this.scanCanvas);
+    const badgeFill = theme.getPropertyValue('--panel').trim();
+    const badgeBorder = theme.getPropertyValue('--outline').trim();
+    const badgeText = theme.getPropertyValue('--ink').trim();
     const ctx = this.scanCtx;
     ctx.clearRect(0, 0, vw, vh);
     ctx.save();
@@ -80,15 +84,15 @@ Object.assign(window.CanvasStrip, {
       const badgeX = x - 14 / cam.scale - textW - padX * 2;
       const badgeY = p.yOffset + 6 / cam.scale;
 
-      ctx.fillStyle = '#1e222d';
-      ctx.strokeStyle = '#3d4457';
+      ctx.fillStyle = badgeFill;
+      ctx.strokeStyle = badgeBorder;
       ctx.lineWidth = 1 / cam.scale;
       ctx.beginPath();
       ctx.roundRect(badgeX, badgeY, textW + padX * 2, badgeH, 8 / cam.scale);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#b7d8c8';
+      ctx.fillStyle = badgeText;
       ctx.textBaseline = 'middle';
       ctx.fillText(labelText, badgeX + padX, badgeY + badgeH / 2);
       ctx.restore();
@@ -375,3 +379,10 @@ Object.assign(window.CanvasStrip, {
 
 
 });
+
+new MutationObserver(() => {
+  const editor = window.CanvasStrip;
+  if (!editor.scanCtx) return;
+  editor.invalidateScanLayer();
+  editor.requestRender();
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

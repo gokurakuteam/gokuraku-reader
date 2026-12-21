@@ -248,3 +248,10 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 6px; }
 #quick > div { display:flex; gap:6px; justify-content:space-between }
 #merge { flex:none; margin:4px 10px 8px; height:36px; font-size:12px }
 #merge-options small { color:var(--muted); line-height:1.45 }
+
+#quick > div { align-items:center }
+#quick button { flex:1 }
+#quick [data-size] { padding:8px 0; background:var(--raised); border:1px solid var(--outline); color:inherit; border-radius:10px; cursor:pointer }
+#quick button:hover, #quick button[aria-pressed=true] { outline:2px solid var(--accent) }
+#quick-color { width:64px; height:34px }
+#quick-size { margin:0; cursor:pointer }

@@ -119,7 +119,7 @@ export class AppHeader extends HTMLElement {
                 nav {
                     display: flex;
                 }
-                nav a {
+                nav > a {
                     color: var(--text-light);
                     text-decoration: none;
                     margin-inline-start: 0.5rem;
@@ -130,10 +130,10 @@ export class AppHeader extends HTMLElement {
                     font-weight: 600;
                     transition: var(--component-transition, background-color 0.3s ease, color 0.3s ease);
                 }
-                nav a.active, nav a:hover {
+                nav > a.active, nav > a:hover {
                     background-color: var(--hover-state);
                 }
-                nav a.active {
+                nav > a.active {
                     color: var(--accent-color);
                     background-color: var(--glow-color);
                 }
@@ -176,7 +176,7 @@ export class AppHeader extends HTMLElement {
                         width: 100%;
                         justify-content: space-around;
                     }
-                    nav a {
+                    nav > a {
                         flex-direction: column;
                         margin-inline-start: 0;
                         flex: 1;
@@ -185,7 +185,7 @@ export class AppHeader extends HTMLElement {
                         color: var(--secondary-text);
                         border-radius: 16px;
                     }
-                    nav a.active {
+                    nav > a.active {
                         color: var(--accent-color);
                         background-color: var(--glow-color);
                     }
@@ -202,75 +202,92 @@ export class AppHeader extends HTMLElement {
                 }
 
                 /* Header Search Bar (Desktop) */
+                @media (min-width: 769px) {
+                    nav { flex: 1; min-width: 0; align-items: center; }
+                    nav > a { min-height: 44px; box-sizing: border-box; }
+                }
+                @media (min-width: 769px) and (max-width: 980px) {
+                    nav > a { padding-inline: 0.55rem; margin-inline-start: 0; }
+                }
                 .header-search-wrap {
                     position: relative;
-                    flex: 1 1 300px;
-                    margin: 0 1.25rem; 
-                    min-width: 300px;
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    max-width: 520px;
+                    margin-inline: auto clamp(8px, 2vw, 28px);
+                    padding-inline-start: 12px;
                 }
                 .header-search {
-                    position: relative;
                     display: flex;
                     align-items: center;
-                    background: var(--background-dark);
-                    border: 1px solid var(--border-color);
+                    min-height: 36px;
+                    padding: 0 5px 0 17px;
+                    gap: 12px;
                     border-radius: 100px;
-                    padding: 0.42rem 0.9rem;
-                    gap: 0.6rem;
-                    transition: var(--component-transition, border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease);
+                    background: color-mix(in srgb, var(--accent-color) 9%, var(--card-background));
+                    color: var(--secondary-text);
+                    cursor: text;
+                    transition: var(--component-transition, background-color 180ms ease, box-shadow 180ms ease);
+                }
+                .header-search:hover {
+                    background: color-mix(in srgb, var(--accent-color) 14%, var(--card-background));
                 }
                 .header-search:focus-within {
-                    border-color: var(--accent-color);
-                    box-shadow: 0 0 0 3px var(--glow-color);
-                    background: var(--card-background);
+                    box-shadow: inset 0 0 0 2px var(--accent-color);
+                    color: var(--accent-color);
                 }
                 .header-search input {
+                    flex: 1;
+                    min-width: 0;
+                    padding: 0;
                     border: none;
                     background: transparent;
                     color: var(--text-light);
+                    caret-color: var(--accent-color);
+                    font-size: 1rem;
+                    font-weight: 500;
+                    line-height: 1.5;
                     font-family: inherit;
-                    font-size: 0.88rem;
-                    width: 100%;
                     outline: none;
                 }
-                .header-search input::placeholder {
-                    color: var(--secondary-text);
-                    font-size: 0.85rem;
-                }
-                .search-icon-svg {
-                    width: 16px;
-                    height: 16px;
-                    color: var(--secondary-text);
-                    flex-shrink: 0;
-                }
+                .header-search input::placeholder { color: var(--secondary-text); }
+                .search-icon-svg { width: 22px; height: 22px; flex-shrink: 0; }
                 .search-clear-btn {
-                    background: transparent;
-                    border: none;
-                    color: var(--secondary-text);
-                    cursor: pointer;
-                    padding: 0.2rem;
                     display: none;
                     align-items: center;
                     justify-content: center;
+                    flex: 0 0 32px;
+                    height: 32px;
+                    border: none;
                     border-radius: 50%;
+                    background: transparent;
+                    color: var(--secondary-text);
+                    cursor: pointer;
                 }
-                .search-clear-btn:hover { color: var(--text-light); }
+                .search-clear-btn svg { width: 20px; height: 20px; }
+                .search-clear-btn:hover { background: var(--hover-state); color: var(--text-light); }
+                .search-clear-btn:active { background: var(--glow-color); }
 
                 /* Suggestions Popover */
                 .search-suggestions-popover {
                     position: absolute;
-                    top: calc(100% + 8px);
-                    left: 0;
+                    top: calc(100% + 6px);
+                    left: 12px;
                     right: 0;
                     background: var(--card-background);
                     border: 1px solid var(--border-color);
-                    border-radius: 16px;
-                    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+                    border-radius: 24px;
+                    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
                     padding: 0.5rem;
                     display: none;
                     z-index: 1001;
                     backdrop-filter: blur(12px);
                     -webkit-backdrop-filter: blur(12px);
+                }
+                .search-suggestions-popover {
+                    max-height: min(65vh, 420px);
+                    overflow-y: auto;
+                    overscroll-behavior: contain;
                 }
                 .search-suggestions-popover.active {
                     display: block;
@@ -293,17 +310,17 @@ export class AppHeader extends HTMLElement {
                     align-items: center;
                     gap: 0.75rem;
                     padding: 0.45rem 0.5rem;
-                    border-radius: 8px;
+                    border-radius: 16px;
                     text-decoration: none;
                     color: var(--text-light);
                     transition: var(--component-transition, background-color 0.2s);
                 }
-                .sug-item:hover {
+                .sug-item:hover, .sug-item[aria-selected="true"] {
                     background: var(--hover-state);
                 }
                 .sug-thumb {
-                    width: 30px;
-                    height: 42px;
+                    width: 36px;
+                    height: 50px;
                     border-radius: 6px;
                     object-fit: cover;
                     flex-shrink: 0;
@@ -317,7 +334,15 @@ export class AppHeader extends HTMLElement {
                     overflow: hidden;
                     text-overflow: ellipsis;
                 }
+                .sug-item:hover .sug-title, .sug-item[aria-selected="true"] .sug-title {
+                    color: var(--accent-color);
+                }
                 .sug-meta {
+                    margin-top: 3px;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    font-weight: 500;
                     display: block;
                     font-size: 0.72rem;
                     color: var(--secondary-text);
@@ -343,7 +368,7 @@ export class AppHeader extends HTMLElement {
                                 <circle cx="11" cy="11" r="8"></circle>
                                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                             </svg>
-                            <input type="text" placeholder="Пошук манґи, авторів..." id="header-search-input" autocomplete="off">
+                            <input type="text" placeholder="Пошук за назвою або жанром…" aria-label="Пошук за назвою або жанром" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="header-search-popover" id="header-search-input" autocomplete="off">
                             <button class="search-clear-btn" id="header-search-clear" aria-label="Очистити">
                                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -351,7 +376,7 @@ export class AppHeader extends HTMLElement {
                                 </svg>
                             </button>
                         </div>
-                        <div class="search-suggestions-popover" id="header-search-popover"></div>
+                        <div class="search-suggestions-popover" id="header-search-popover" role="listbox" aria-label="Підказки пошуку"></div>
                     </div>
                      <a href="#" data-page="home" class="active">
                         <i data-lucide="home" class="icon"></i>
@@ -374,89 +399,109 @@ export class AppHeader extends HTMLElement {
         const searchInput = shadow.getElementById('header-search-input');
         const searchClear = shadow.getElementById('header-search-clear');
         const searchPopover = shadow.getElementById('header-search-popover');
+        const searchBar = shadow.getElementById('header-search-bar');
+        searchBar.addEventListener('click', e => {
+            if (!searchClear.contains(e.target) && e.target !== searchInput) searchInput.focus();
+        });
         const loadSearchData = async () => {
             const { loadMangaData, getAllManga } = await import('../data-manager.js');
             try { await loadMangaData(); } catch { return []; }
             return getAllManga();
         };
 
-        const renderSuggestions = (query, list) => {
-            if (!query) {
-                // Показати швидкі рекомендації
-                const top5 = list.slice(0, 4);
-                searchPopover.innerHTML = `
-                    <div class="sug-header">Рекомендації</div>
-                    ${top5.map(m => `
-                        <a href="${m.pageUrl}" class="sug-item">
-                            <img src="${m.coverImage}" alt="${m.title}" class="sug-thumb">
-                            <div class="sug-info">
-                                <span class="sug-title">${m.title}</span>
-                                <span class="sug-meta">${m.type || 'Манхва'} • ${m.genres ? m.genres.slice(0, 2).join(', ') : ''}</span>
-                            </div>
-                        </a>
-                    `).join('')}
-                `;
-            } else {
-                const filtered = list.filter(m => 
-                    matchesTitle(m, query)
-                ).slice(0, 5);
-
-                if (filtered.length === 0) {
-                    searchPopover.innerHTML = `<div class="sug-header" style="text-align: center; padding: 0.8rem 0;">Нічого не знайдено</div>`;
-                } else {
-                    searchPopover.innerHTML = `
-                        <div class="sug-header">Результати пошуку</div>
-                        ${filtered.map(m => `
-                            <a href="${m.pageUrl}" class="sug-item">
-                                <img src="${m.coverImage}" alt="${m.title}" class="sug-thumb">
-                                <div class="sug-info">
-                                    <span class="sug-title">${m.title}</span>
-                                    <span class="sug-meta">${m.type || 'Манхва'} • ${m.genres ? m.genres.slice(0, 2).join(', ') : ''}</span>
-                                </div>
-                            </a>
-                        `).join('')}
-                    `;
-                }
-            }
-            searchPopover.classList.add('active');
+        let requestId = 0;
+        const closeSearch = () => {
+            requestId++;
+            searchPopover.classList.remove('active');
+            searchInput.setAttribute('aria-expanded', 'false');
+            searchInput.removeAttribute('aria-activedescendant');
         };
 
-        searchInput?.addEventListener('focus', async () => {
+        const updateSearch = async () => {
+            const id = ++requestId;
+            searchPopover.querySelector('[aria-selected="true"]')?.removeAttribute('aria-selected');
+            searchInput.removeAttribute('aria-activedescendant');
+            const query = searchInput.value.trim().toLowerCase();
+            searchClear.style.display = searchInput.value ? 'inline-flex' : 'none';
             const list = await loadSearchData();
-            renderSuggestions(searchInput.value.trim(), list);
-        });
+            if (id !== requestId) return;
 
-        searchInput?.addEventListener('input', async (e) => {
-            const val = e.target.value.trim();
-            if (val.length > 0) {
-                searchClear.style.display = 'inline-flex';
-            } else {
-                searchClear.style.display = 'none';
-            }
-            const list = await loadSearchData();
-            renderSuggestions(val, list);
-        });
+            const matches = query ? list.filter(m => matchesTitle(m, query)
+                || m.genres?.some(g => g.toLowerCase().includes(query))) : list;
+            const heading = document.createElement('div');
+            heading.className = 'sug-header';
+            heading.textContent = !matches.length ? 'Нічого не знайдено'
+                : query ? `Результати · ${matches.length}` : 'Рекомендації';
+            searchPopover.replaceChildren(heading);
+            matches.slice(0, query ? 5 : 4).forEach((m, index) => {
+                const link = document.createElement('a');
+                link.href = m.pageUrl;
+                link.id = 'suggestion-' + index;
+                link.className = 'sug-item';
+                link.tabIndex = -1;
+                link.setAttribute('role', 'option');
+                link.innerHTML = `
+                    <img alt="" class="sug-thumb">
+                    <div class="sug-info">
+                        <span class="sug-title"></span>
+                        <span class="sug-meta"></span>
+                    </div>`;
+                link.querySelector('img').src = m.coverImage;
+                link.querySelector('.sug-title').textContent = m.title;
+                link.querySelector('.sug-meta').textContent =
+                    [m.type, m.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' • ');
+                searchPopover.append(link);
+            });
+            searchInput.removeAttribute('aria-activedescendant');
+            searchInput.setAttribute('aria-expanded', 'true');
+            searchPopover.classList.add('active');
+            searchPopover.scrollTop = 0;
+        };
 
-        searchInput?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
+        searchInput.addEventListener('focus', updateSearch);
+        searchInput.addEventListener('click', () => {
+            if (!searchPopover.classList.contains('active')) updateSearch();
+        });
+        searchInput.addEventListener('input', updateSearch);
+        searchPopover.addEventListener('click', closeSearch);
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.isComposing) return;
+            const open = searchPopover.classList.contains('active');
+            const selected = open && searchPopover.querySelector('[aria-selected="true"]');
+            if (e.key === 'Escape' || e.key === 'Tab') {
+                closeSearch();
+            } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!open) return updateSearch();
+                const items = [...searchPopover.querySelectorAll('.sug-item')];
+                if (!items.length) return;
+                const down = e.key === 'ArrowDown';
+                const current = selected ? items.indexOf(selected) : down ? -1 : 0;
+                const next = items[(current + (down ? 1 : -1) + items.length) % items.length];
+                selected?.removeAttribute('aria-selected');
+                next.setAttribute('aria-selected', 'true');
+                searchInput.setAttribute('aria-activedescendant', next.id);
+                next.scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (selected) return selected.click();
                 const val = searchInput.value.trim();
-                searchPopover.classList.remove('active');
+                closeSearch();
                 window.location.hash = val ? `#catalog?search=${encodeURIComponent(val)}` : '#catalog';
             }
         });
 
-        searchClear?.addEventListener('click', () => {
+        searchClear.addEventListener('click', () => {
             searchInput.value = '';
-            searchClear.style.display = 'none';
-            searchInput.focus();
-            loadSearchData().then(list => renderSuggestions('', list));
+            if (shadow.activeElement === searchInput) updateSearch();
+            else searchInput.focus();
         });
 
         const handleOutsideClick = (e) => {
             const path = e.composedPath ? e.composedPath() : [];
-            const isInside = path.includes(this) && (path.includes(searchInput) || path.includes(searchPopover) || path.includes(searchClear));
+            const isInside = path.includes(this) && (path.includes(searchBar) || path.includes(searchPopover));
             if (!isInside) {
-                searchPopover?.classList.remove('active');
+                closeSearch();
             }
         };
 
@@ -564,25 +609,35 @@ const MANGA_CARD_CSS = `
         gap: 0.25rem;
     }
     .meta-tag {
-        background-color: rgba(20, 20, 20, 0.8);
-        backdrop-filter: blur(5px);
-        color: white;
-        padding: 0.2rem 0.4rem;
-        border-radius: 6px;
+        background: rgba(25, 23, 31, 0.88);
+        backdrop-filter: blur(6px);
+        color: #fff;
+        padding: 0.25rem 0.5rem;
+        border-radius: 100px;
         font-size: 0.7rem;
-        font-weight: 500;
-        text-transform: capitalize;
+        font-weight: 600;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: 48%;
     }
     .status-tag {
-        color: white;
+        flex-shrink: 0;
+        max-width: 62%;
+        box-sizing: border-box;
     }
-    .status-ongoing { background-color: #28a745; }
-    .status-completed { background-color: #007bff; }
-    .status-frozen { background-color: #6c757d; }
+    .status-tag::before {
+        content: "";
+        display: inline-block;
+        width: 0.5em;
+        height: 0.5em;
+        margin-right: 0.35em;
+        vertical-align: 0.1em;
+        border-radius: 50%;
+        background: var(--status-dot, currentColor);
+    }
+    .status-ongoing { --status-dot: #73eca4; background: #103c2cef; }
+    .status-completed { --status-dot: #99caff; background: #15355aef; }
+    .status-frozen { --status-dot: #d3cedb; }
 `;
 
 let mangaCardSheet = null;

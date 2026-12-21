@@ -128,6 +128,7 @@ Object.assign(window.CanvasStrip, {
       strokeWidth: Number(document.getElementById('prop-stroke-width').value) || 0,
       strokeRelative: document.getElementById('prop-stroke-relative').checked,
       strokeColor: document.getElementById('prop-stroke-color').value || '#ffffff',
+      textBlur: Math.min(50, Math.max(0, Number(document.getElementById('prop-text-blur').value) || 0)),
       glowBlur: Number(document.getElementById('prop-glow-blur').value) || 0,
       glowColor: document.getElementById('prop-glow-color').value || '#00e5ff',
       bold: document.getElementById('toggle-bold').classList.contains('active'),
@@ -183,6 +184,7 @@ Object.assign(window.CanvasStrip, {
       document.getElementById('prop-stroke-width').value = s.strokeWidth || 0;
       document.getElementById('prop-stroke-relative').checked = !!s.strokeRelative;
       document.getElementById('prop-stroke-color').value = s.strokeColor || '#ffffff';
+      document.getElementById('prop-text-blur').value = s.textBlur || 0;
       document.getElementById('prop-glow-blur').value = s.glowBlur || 0;
       document.getElementById('prop-glow-color').value = s.glowColor || '#00e5ff';
 
@@ -305,29 +307,38 @@ Object.assign(window.CanvasStrip, {
     document.getElementById('prop-fill-color').value = value;
   },
 
-  pickColorFromCanvas(sx, sy) {
+  sampleCanvas(sx, sy) {
     const dpr = this.canvasDpr || 1;
     const x = Math.floor(sx * dpr), y = Math.floor(sy * dpr);
     if (x < 0 || y < 0 || x >= this.canvas.width || y >= this.canvas.height) return;
     if (!this.colorSampleCtx) {
       const sample = document.createElement('canvas');
-      sample.width = sample.height = 1;
+      sample.width = sample.height = 15;
       this.colorSampleCtx = sample.getContext('2d', { willReadFrequently: true });
     }
     const sample = this.colorSampleCtx;
-    sample.clearRect(0, 0, 1, 1);
-    sample.drawImage(this.scanCanvas, x, y, 1, 1, 0, 0, 1, 1);
-    sample.drawImage(this.canvas, x, y, 1, 1, 0, 0, 1, 1);
-    const pixel = sample.getImageData(0, 0, 1, 1).data;
+    sample.clearRect(0, 0, 15, 15);
+    sample.drawImage(this.scanCanvas, x - 7, y - 7, 15, 15, 0, 0, 15, 15);
+    sample.drawImage(this.canvas, x - 7, y - 7, 15, 15, 0, 0, 15, 15);
+    const pixel = sample.getImageData(7, 7, 1, 1).data;
     const hex = '#' + [pixel[0], pixel[1], pixel[2]].map(x => x.toString(16).padStart(2, '0')).join('');
+    return hex;
+  },
+
+  pickColorFromCanvas(sx, sy) {
+    const hex = this.sampleCanvas(sx, sy);
+    if (!hex) return;
     this.setTextFill(hex);
     this.applyUIStyleToSelected(true);
-    this.setTool('pointer');
+    this.setTool(this.beforePicker || 'pointer');
   },
 
   setTool(toolName) {
     if (toolName !== 'brush') this.cancelBrushStroke?.();
     this.canvas?.classList.toggle('brush-active', toolName === 'brush');
+    if (toolName === 'eyedropper' && AppState.activeTool !== toolName) this.beforePicker = AppState.activeTool;
+    this.canvas.classList.toggle('sampling', toolName === 'eyedropper');
+    if (this.loupe) this.loupe.hidden = true;
     AppState.activeTool = toolName;
     this.showBrushBar(toolName);
     this.updateBrushCursor?.();
@@ -519,7 +530,7 @@ Object.assign(window.CanvasStrip, {
       pendingStyle = null;
     };
     window.addEventListener('pagehide', this.flushRecentStyle);
-    for (const id of ['prop-stroke-width', 'prop-glow-blur']) {
+    for (const id of ['prop-stroke-width', 'prop-glow-blur', 'prop-text-blur']) {
       const field = document.getElementById(id);
       field.addEventListener('input', () => {
         if (pendingStyle && (pendingStyle.id !== id || pendingStyle.item !== AppState.selectedId)) {
@@ -577,7 +588,7 @@ Object.assign(window.CanvasStrip, {
         autoPadding: document.getElementById('prop-auto-padding').checked,
         fill: s.fillColor, useGrad: s.useGradient, gradientAngle:s.gradientAngle, grad2: s.gradColor2,
         strokeWidth: s.strokeWidth, strokeRelative: s.strokeRelative, strokeColor: s.strokeColor,
-        glowBlur: s.glowBlur, glowColor: s.glowColor, bold: s.bold,
+        textBlur: s.textBlur, glowBlur: s.glowBlur, glowColor: s.glowColor, bold: s.bold,
         italic: s.italic, underline: s.underline, strike: s.strike, uppercase: s.uppercase
       });
       if (!preset) return;
@@ -751,3 +762,41 @@ window.addEventListener('DOMContentLoaded', () => {
     }));
   }
 });
+
+(() => {
+  const editor = window.CanvasStrip;
+  const canvas = document.getElementById('main-canvas');
+  const loupe = editor.loupe = document.createElement('div');
+  loupe.hidden = true;
+  loupe.className = 'sample-loupe';
+  loupe.innerHTML = '<canvas width="15" height="15"></canvas><span></span>';
+  document.body.append(loupe);
+  const preview = loupe.querySelector('canvas').getContext('2d');
+  window.editorPicker = {
+    start() {
+      const previous = AppState.activeTool;
+      editor.setTool('eyedropper');
+      return () => {
+        if (AppState.activeTool === 'eyedropper') editor.setTool(previous);
+      };
+    },
+    sample(event) {
+      if (event.target !== canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      return editor.sampleCanvas(event.clientX - rect.left, event.clientY - rect.top);
+    }
+  };
+  canvas.addEventListener('pointerleave', () => { loupe.hidden = true; });
+  canvas.addEventListener('pointermove', event => {
+    if (AppState.activeTool !== 'eyedropper') return;
+    const hex = window.editorPicker.sample(event);
+    loupe.hidden = !hex;
+    if (!hex) return;
+    preview.clearRect(0, 0, 15, 15);
+    preview.drawImage(editor.colorSampleCtx.canvas, 0, 0);
+    loupe.lastElementChild.textContent = hex.toUpperCase();
+    loupe.style.setProperty('--sample', hex);
+    loupe.style.left = (event.clientX + 130 < innerWidth ? event.clientX + 15 : event.clientX - 123) + 'px';
+    loupe.style.top = Math.max(4, Math.min(innerHeight - 140, event.clientY - 112)) + 'px';
+  });
+})();

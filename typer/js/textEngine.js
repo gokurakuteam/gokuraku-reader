@@ -19,7 +19,48 @@ window.TextEngine = {
     return result;
   },
   font(item,size) {const s=item.style;return `${s.italic?'italic ':''}${s.bold?'bold ':''}${size}px "${s.fontFamily||'Arial'}"`;},
+  punctuationCache: new Map(),
+  punctuationFallbacks: {
+    '«': '“„"', '»': '”"“', '„': '«“"', '“': '«„"', '”': '»"“', '‟': '“«„"',
+    '‹': "‘‚'", '›': "’'", '‚': "‘‹'", '‘': "‹‚'", '’': "'ʼ›", 'ʼ': "’'",
+    '—': '―–‒-‐', '―': '—–‒-‐', '–': '‒—―-‐', '‒': '–—―-‐',
+    '‐': '-‑–—', '‑': '‐-–—', '-': '‐‑–—'
+  },
+  adaptPunctuation(text, font) {
+    if (!/\.\.\.|[…«»„“”‟"‹›‚‘’ʼ'—―–‒‐‑-]/u.test(text)) return text;
+    const key = font.replace(/\d+(?:\.\d+)?px /, '96px ');
+    if (!this.punctuationCache.has(key)) this.punctuationCache.set(key, new Map());
+    const cache = this.punctuationCache.get(key);
+    const supports = character => {
+      if (cache.has(character)) return cache.get(character);
+      const probe = this.punctuationProbe ??= document.createElement('canvas').getContext('2d');
+      // A missing glyph changes metrics when the browser switches fallback families.
+      const metrics = ['monospace', 'serif', 'sans-serif'].map(family => {
+        probe.font = key + ', ' + family;
+        const m = probe.measureText(character);
+        return [m.width, m.actualBoundingBoxLeft, m.actualBoundingBoxRight,
+          m.actualBoundingBoxAscent, m.actualBoundingBoxDescent].join(',');
+      });
+      const supported = new Set(metrics).size === 1;
+      cache.set(character, supported);
+      return supported;
+    };
+    return text.replace(/\.\.\.|[…«»„“”‟"‹›‚‘’ʼ'—―–‒‐‑-]/gu, (mark, index) => {
+      if (supports(mark[0])) return mark;
+      if (mark === '...') return supports('…') ? '…' : mark;
+      if (mark === '…') return supports('.') ? '...' : mark;
+      let alternatives = this.punctuationFallbacks[mark];
+      if (mark === '"' || mark === "'" || mark === '“') {
+        const opening = !index || /[\s([{«‹—–]/u.test(text[index - 1]);
+        if (mark === '"') alternatives = opening ? '«“„' : '»”“';
+        if (mark === "'") alternatives = opening ? '‘‹‚' : '’ʼ›';
+        if (mark === '“' && !opening) alternatives = '”»"';
+      }
+      return [...alternatives].find(supports) || mark;
+    });
+  },
   displayText(item, text = item.rawText || '') {
+    text = this.adaptPunctuation(text, this.font(item, 96));
     return item.style.uppercase ? text.toLocaleUpperCase('uk') : text;
   },
   formatKeys: ['bold', 'italic', 'underline', 'strike', 'uppercase'],
@@ -101,6 +142,7 @@ window.TextEngine = {
     ctx.textAlign = 'left';
     for (const run of runs) {
       ctx.font = run.font;
+      run.text = this.adaptPunctuation(run.text, run.font);
       const m = ctx.measureText(run.text);
       run.x = width;
       run.width = m.width;

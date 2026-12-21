@@ -16,3 +16,33 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
+
+# Generated chapter previews
+/.card-cache/
+
+/PUBLISHING.md
+/GITHUB.md
+
+# Local credentials and logs
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+.wrangler/
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+id_rsa
+id_ed25519
+credentials.json
+secrets.json
+r2.json
+catbox-userhash
+*.token
+
+/api_tmp/
+/api_old/
+/supabase/.temp/

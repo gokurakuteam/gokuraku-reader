@@ -8,7 +8,7 @@
     <section></section>`;
   const canvas=panel.querySelector('canvas'), ctx=canvas.getContext('2d');
   const [hue,hex]=panel.querySelectorAll('input');
-  let field, sat, value, changed;
+  let restore, field, sat, value, changed;
   const clamp=x=>Math.min(1,Math.max(0,x));
   function paint() {
     ctx.fillStyle='hsl('+hue.value+' 100% 50%)';ctx.fillRect(0,0,244,144);
@@ -60,16 +60,35 @@
     b.onclick=()=>read(color);panel.querySelector('section').append(b);
   }
   panel.onbeforetoggle=e=>{
+    if(e.newState==='closed') {
+      restore?.();
+      restore=null;
+    }
     if(e.newState==='closed' && changed) {changed=false;field.dispatchEvent(new Event('change',{bubbles:true}));}
   };
+  document.addEventListener('pointerdown',e=>{
+    if(!restore || e.button!==0 || !panel.matches(':popover-open')) return;
+    const color=window.editorPicker.sample(e);
+    if(!color) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    read(color);
+    panel.hidePopover();
+  },true);
   document.addEventListener('click',e=>{
     if(!e.target.matches('input[type=color]'))return;
     e.preventDefault();
     if(panel.matches(':popover-open')) panel.hidePopover();
     field=e.target;
+    const anchor=field.getBoundingClientRect();
+    const picker=window.editorPicker;
+    if(picker && !field.closest('dialog')) {
+      field=picker.target?.(field) || field;
+      restore=picker.start();
+    }
     (field.closest('[popover],dialog')||document.body).append(panel);
     read(field.value);panel.showPopover();
-    const rect=field.getBoundingClientRect();
+    const rect=anchor;
     panel.style.left=Math.max(4,Math.min(innerWidth-panel.offsetWidth-6,rect.left))+'px';
     panel.style.top=Math.max(4,Math.min(innerHeight-panel.offsetHeight-6,rect.bottom+6))+'px';
   },true);
