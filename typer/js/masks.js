@@ -1,19 +1,20 @@
 Object.assign(CanvasStrip,{
   syncEffects() {
     const item=AppState.getSelectedItem();
-    const fx={warp:'none',bend:45,skew:0,skewY:0,...item?.effects};
-    for(const field of document.querySelectorAll('#effects [name]')) {
-      field.disabled=!item || item.type==='png';
-      field.value=fx[field.name];
-      if(field.type==='range') field.nextElementSibling.value=field.value+(field.name==='bend'?'%':'°');
-    }
+    const opacity=document.getElementById('mask-opacity');
+    opacity.disabled=!item || item.type==='png';
+    opacity.value=item?.mask?.transparency??0;
+    opacity.nextElementSibling.value=opacity.value+'%';
+    if(!this.keepSoundPanel && document.getElementById('tab-effects').classList.contains('active')) SoundFX.render(item);
     if(AppState.activeTool==='mask' && (!item || item.type==='png')) this.setTool('pointer');
   },
   showBrushBar(tool) {
     const mask=tool==='mask';
     const bar=document.getElementById('brush-bar');
     bar.hidden=!mask && tool!=='brush';
-    for(const id of ['brush-mode','brush-color']) document.getElementById(id).hidden=mask;
+    const mode=document.getElementById('brush-mode');
+    mode.hidden=mask;
+    document.getElementById('brush-color').hidden=mask || mode.value!=='color';
     document.getElementById('mask-mode').hidden=!mask;
     document.getElementById('ai-info').hidden=mask || document.getElementById('brush-mode').value!=='ai';
   },
@@ -32,6 +33,18 @@ Object.assign(CanvasStrip,{
       fn(item);
       this.syncEffects();this.markProjectChanged();this.requestRender();
     };
+    const opacity=$('mask-opacity');
+    let adjusting=false;
+    opacity.oninput=()=>{
+      const item=selected();
+      if(!item || item.type==='png') return;
+      if(!adjusting) AppState.saveSnapshot();
+      adjusting=true;
+      (item.mask||={strokes:[]}).transparency=+opacity.value;
+      opacity.nextElementSibling.value=opacity.value+'%';
+      this.markProjectChanged();this.requestRender();
+    };
+    opacity.onchange=()=>{adjusting=false;};
     $('mask-mode').onchange=()=>this.updateBrushCursor?.();
     $('mask-paint').onclick=()=>this.editEffects(selected());
     $('mask-wand').onclick=()=>this.editEffects(selected(),'wand');
@@ -40,24 +53,11 @@ Object.assign(CanvasStrip,{
       if(item.effects) for(const key of ['top','bottom','left','right','contour']) delete item.effects[key];
     });
     $('brush-done').onclick=()=>this.setTool('pointer');
-    $('reset-effects').onclick=()=>change(item=>{
-      const {top,bottom,left,right,contour}=item.effects||{};
-      item.effects={top,bottom,left,right,contour};
-    });
-    $('effects').oninput=e=>{
-      const field=e.target,item=selected();
-      if(!item || !field.name) return;
-      if(!this.effectEditing) AppState.saveSnapshot();
-      this.effectEditing=item;
-      item.effects={bend:45,...item.effects,[field.name]:field.type==='range'?Number(field.value):field.value};
-      this.syncEffects();this.requestRender();this.markProjectChanged();
-    };
-    $('effects').onchange=()=>{this.effectEditing=false;this.requestRender();};
     $('reverse-gradient').onclick=()=>{
       AppState.saveSnapshot();
       const a=$('prop-fill-color'),b=$('prop-grad-color2');
       [a.value,b.value]=[b.value,a.value];
-      AppState.useGradient=true;this.applyUIStyleToSelected(true);
+      AppState.useGradient=true;this.applyUIStyleToSelected();
     };
     $('gradient-angle').onfocus=()=>AppState.saveSnapshot();
     $('gradient-angle').oninput=()=>{AppState.useGradient=true;this.applyUIStyleToSelected();};
@@ -85,7 +85,7 @@ Object.assign(CanvasStrip,{
           const edge=side=>box.contour.rows.map((r,i)=>local(item,{
             x:page.xOffset+box.x+r[side],y:page.yOffset+box.y+i*box.contour.step
           }));
-          change(it=>it.mask={polygon:[...edge(0),...edge(1).reverse()],strokes:[]});
+          change(it=>it.mask={transparency:it.mask?.transparency,polygon:[...edge(0),...edge(1).reverse()],strokes:[]});
           this.setTool('pointer');
         } catch(error) {this.activity(error.message,true);}
         return;
@@ -119,12 +119,14 @@ Object.assign(CanvasStrip,{
     }
   },
 
-  paintMasked(ctx,item) {
+  paintMasked(ctx,item,previewScale,live) {
     const {w,h,mask}=item;
-    const s=Math.min(2,4096/(3*w),4096/(3*h),Math.sqrt(4e6/(9*w*h)));
+    const editing=this.effectEditing===item || previewScale!==undefined;
+    const s=Math.min(previewScale ?? (editing ? .75 : 2),4096/(3*w),4096/(3*h),
+      Math.sqrt((editing?240000:4e6)/(9*w*h)));
     const cache=this.maskCache ||= new WeakMap();
-    const key=JSON.stringify([w,h,item.lines,item.style,item.textFormats,item.effects,
-      item.textOffsetX,item.textOffsetY,this.effectEditing===item,mask.strokes.length,mask.strokes.at(-1)?.points.length]);
+    const key=JSON.stringify([live,item.soundShape,s,w,h,item.lines,item.style,item.textFormats,item.effects,
+      item.textOffsetX,item.textOffsetY,this.effectEditing===item,mask.transparency,mask.strokes.length,mask.strokes.at(-1)?.points.length]);
     const prior=cache.get(item);
     const draw=surface=>ctx.drawImage(surface,-surface.width/(2*s),-surface.height/(2*s),surface.width/s,surface.height/s);
     if(prior?.key===key && prior.mask===mask && prior.contour===item.contour) return draw(prior.surface);
@@ -132,7 +134,7 @@ Object.assign(CanvasStrip,{
     surface.width=Math.ceil(3*w*s);surface.height=Math.ceil(3*h*s);
     const c=surface.getContext('2d');
     c.translate(surface.width/2,surface.height/2);c.scale(s,s);
-    this.paintEffect(c,item);
+    this.paintEffect(c,item,previewScale,live);
     const stencil=this.maskStencil ||= document.createElement('canvas');
     stencil.width=surface.width;stencil.height=surface.height;
     const m=stencil.getContext('2d');
@@ -150,6 +152,10 @@ Object.assign(CanvasStrip,{
       for(const [x,y] of stroke.points) m.lineTo(x*w,y*h);
       const [x,y]=stroke.points.at(-1);
       m.lineTo(x*w+.001,y*h);m.stroke();
+    }
+    if(mask.transparency) {
+      m.resetTransform();m.globalCompositeOperation='source-over';m.globalAlpha=mask.transparency/100;
+      m.fillRect(0,0,stencil.width,stencil.height);
     }
     c.resetTransform();c.globalCompositeOperation='destination-in';c.drawImage(stencil,0,0);
     cache.set(item,{surface,key,mask,contour:item.contour});

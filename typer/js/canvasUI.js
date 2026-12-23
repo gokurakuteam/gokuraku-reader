@@ -7,6 +7,8 @@ Object.assign(window.CanvasStrip, {
         document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
         tab.classList.add('active');
         document.getElementById(tab.dataset.tab).classList.add('active');
+        if(tab.dataset.tab==='tab-effects') this.syncEffects();
+        this.requestRender();
       });
     });
 
@@ -37,8 +39,17 @@ Object.assign(window.CanvasStrip, {
       return;
     }
     this.fontPickerFonts = fontsKey;
-    this.fontPickerOptions = new Map();
-    this.selectedFontOption = null;
+    if(AppState.activeTool==='text') SoundShape.bar();
+    this.fontPickerOptions = this.buildFontMenu(menu,AppState.fonts,font,fontName=>{
+      AppState.currentFont = fontName;
+      this.renderFontPicker();
+      this.applyUIStyleToSelected();
+    });
+    this.selectedFontOption = this.fontPickerOptions.get(font);
+  },
+
+  buildFontMenu(menu, fonts, font, onSelect) {
+    const options = new Map();
     menu.replaceChildren();
     const search = document.createElement('input');
     search.type = 'search';
@@ -48,30 +59,38 @@ Object.assign(window.CanvasStrip, {
     search.addEventListener('click', e => e.stopPropagation());
     search.addEventListener('input', () => {
       const query = search.value.toLocaleLowerCase().trim();
-      for (const [fontName, option] of this.fontPickerOptions) {
+      for (const [fontName, option] of options) {
         option.hidden = !fontName.toLocaleLowerCase().includes(query);
       }
     });
     menu.appendChild(search);
-    AppState.fonts.forEach(fontName => {
+    fonts.forEach(fontName => {
       const opt = document.createElement('button');
       opt.type = 'button';
       opt.dataset.font = fontName;
-      this.fontPickerOptions.set(fontName, opt);
+      options.set(fontName, opt);
       opt.className = 'font-option';
       if (fontName === font) {
-        this.selectedFontOption = opt;
         opt.classList.add('active');
       }
       opt.style.fontFamily = `"${fontName}"`;
       opt.textContent = `${fontName} — АбвгҐґ`;
-      opt.addEventListener('click', () => {
-        AppState.currentFont = fontName;
-        this.renderFontPicker();
-        this.applyUIStyleToSelected(false);
-      });
+      opt.addEventListener('click', () => onSelect(fontName));
       menu.appendChild(opt);
     });
+    return options;
+  },
+
+  syncPaintInputs(s) {
+    if(s.fontSize) document.getElementById('prop-fontsize').value=s.fontSize;
+    AppState.useGradient=!!s.useGradient;
+    document.getElementById('prop-fill-color').value = s.fillColor || '#000000';
+    document.getElementById('gradient-angle').value = s.gradientAngle ?? 90;
+    document.getElementById('prop-grad-color2').value = s.gradColor2 || '#ff0055';
+    document.getElementById('prop-stroke-width').value = s.strokeWidth || 0;
+    document.getElementById('prop-stroke-relative').checked = !!s.strokeRelative;
+    document.getElementById('prop-stroke-color').value = s.strokeColor || '#ffffff';
+    this.updateColorWells();
   },
 
   updateColorWells() {
@@ -178,12 +197,7 @@ Object.assign(window.CanvasStrip, {
       document.getElementById('prop-text-align').value = s.textAlign || 'center';
       this.syncAlignButtons?.();
       document.getElementById('prop-lineheight').value = s.lineHeight || 1.2;
-      document.getElementById('prop-fill-color').value = s.fillColor || '#000000';
-      document.getElementById('gradient-angle').value = s.gradientAngle ?? 90;
-      document.getElementById('prop-grad-color2').value = s.gradColor2 || '#ff0055';
-      document.getElementById('prop-stroke-width').value = s.strokeWidth || 0;
-      document.getElementById('prop-stroke-relative').checked = !!s.strokeRelative;
-      document.getElementById('prop-stroke-color').value = s.strokeColor || '#ffffff';
+      this.syncPaintInputs(s);
       document.getElementById('prop-text-blur').value = s.textBlur || 0;
       document.getElementById('prop-glow-blur').value = s.glowBlur || 0;
       document.getElementById('prop-glow-color').value = s.glowColor || '#00e5ff';
@@ -266,14 +280,10 @@ Object.assign(window.CanvasStrip, {
     }
   },
 
-  applyUIStyleToSelected(saveToRecents = false, requestedSize = null) {
+  applyUIStyleToSelected(requestedSize = null) {
     this.updateColorWells();
     const item = AppState.getSelectedItem();
     const st = this.getStyleFromInputs();
-    if (saveToRecents) {
-      this.flushRecentStyle();
-      AppState.addRecentStyle(st);
-    }
     if (!item) return;
 
     if (requestedSize !== null && (!Number.isFinite(requestedSize) || requestedSize < 0.25)) return;
@@ -284,6 +294,7 @@ Object.assign(window.CanvasStrip, {
       }
       document.getElementById('prop-fontsize').title = 'Ручний кегль. «Вписати» відновлює автопідбір.';
     }
+    document.getElementById('legacy-effects').hidden=!(st.glowBlur || st.textBlur);
     const metricsChanged = requestedSize !== null || ['fontFamily','bold','italic','uppercase','lineHeight','strokeWidth','strokeRelative','glowBlur','textAlign'].some(k=>item.style[k]!==st[k]) ||
       item.padding !== Number(document.getElementById('prop-padding').value) || item.autoPadding !== document.getElementById('prop-auto-padding').checked;
     item.style = {...item.style, ...st, fontSize: requestedSize ?? item.style.fontSize ?? st.fontSize};
@@ -329,7 +340,7 @@ Object.assign(window.CanvasStrip, {
     const hex = this.sampleCanvas(sx, sy);
     if (!hex) return;
     this.setTextFill(hex);
-    this.applyUIStyleToSelected(true);
+    this.applyUIStyleToSelected();
     this.setTool(this.beforePicker || 'pointer');
   },
 
@@ -339,7 +350,21 @@ Object.assign(window.CanvasStrip, {
     if (toolName === 'eyedropper' && AppState.activeTool !== toolName) this.beforePicker = AppState.activeTool;
     this.canvas.classList.toggle('sampling', toolName === 'eyedropper');
     if (this.loupe) this.loupe.hidden = true;
+    const previous=AppState.activeTool;
     AppState.activeTool = toolName;
+    this.canvas.style.cursor='';
+    SoundShape.bar();
+    if(toolName!=='pointer') SoundShape.editing=null;
+    if(toolName==='text') {
+      document.getElementById('effects').open=true;
+      this.syncEffects();
+    } else if(previous==='text') {
+      SoundFX.pending=null;
+      SoundShape.target=null;
+      SoundShape.mode='straight';
+      this.syncEffects();
+    }
+    this.requestRender();
     this.showBrushBar(toolName);
     this.updateBrushCursor?.();
     document.querySelectorAll('.tool-btn').forEach(btn => {
@@ -497,7 +522,7 @@ Object.assign(window.CanvasStrip, {
 
     document.getElementById('chip-use-gradient').addEventListener('click', () => {
       AppState.useGradient = !AppState.useGradient;
-      this.applyUIStyleToSelected(true);
+      this.applyUIStyleToSelected();
     });
 
     const fontSize = document.getElementById('prop-fontsize');
@@ -518,34 +543,17 @@ Object.assign(window.CanvasStrip, {
     ['prop-fontsize', 'prop-padding', 'prop-lineheight', 'prop-angle'].forEach(id => {
       document.getElementById(id).addEventListener('input', () => {
 
-        this.applyUIStyleToSelected(false,id==='prop-fontsize'?Number(document.getElementById(id).value):null);
+        this.applyUIStyleToSelected(id==='prop-fontsize'?Number(document.getElementById(id).value):null);
       });
     });
 
-    // Wheel ticks and label drags preview every value but share one history entry.
-    let pendingStyle, recentTimer;
-    this.flushRecentStyle = () => {
-      clearTimeout(recentTimer);
-      if (pendingStyle) AppState.addRecentStyle(pendingStyle.style);
-      pendingStyle = null;
-    };
-    window.addEventListener('pagehide', this.flushRecentStyle);
     for (const id of ['prop-stroke-width', 'prop-glow-blur', 'prop-text-blur']) {
-      const field = document.getElementById(id);
-      field.addEventListener('input', () => {
-        if (pendingStyle && (pendingStyle.id !== id || pendingStyle.item !== AppState.selectedId)) {
-          this.flushRecentStyle();
-        }
-        this.applyUIStyleToSelected(false);
-        clearTimeout(recentTimer);
-        pendingStyle = { id, item: AppState.selectedId, style: this.getStyleFromInputs() };
-        recentTimer = setTimeout(this.flushRecentStyle, 600);
-      });
+      document.getElementById(id).addEventListener('input', () => this.applyUIStyleToSelected());
     }
     for (const id of ['prop-grad-color2', 'prop-glow-color']) {
       const field = document.getElementById(id);
-      field.addEventListener('input', () => this.applyUIStyleToSelected(false));
-      field.addEventListener('change', () => this.applyUIStyleToSelected(true));
+      field.addEventListener('input', () => this.applyUIStyleToSelected());
+      field.addEventListener('change', () => this.applyUIStyleToSelected());
     }
 
     const peekBtn = document.getElementById('btn-peek-orig');
@@ -590,10 +598,10 @@ Object.assign(window.CanvasStrip, {
         strokeWidth: s.strokeWidth, strokeRelative: s.strokeRelative, strokeColor: s.strokeColor,
         textBlur: s.textBlur, glowBlur: s.glowBlur, glowColor: s.glowColor, bold: s.bold,
         italic: s.italic, underline: s.underline, strike: s.strike, uppercase: s.uppercase
-      });
+      }, { creating: true });
       if (!preset) return;
       AppState.presets.forEach(other => {
-        other.autoTypes = (other.autoTypes || (other.autoType && other.autoType !== 'none' ? [other.autoType] : [])).filter(type => !preset.autoTypes.includes(type));
+        other.autoTypes = (other.autoTypes || (other.autoType && other.autoType !== 'none' ? [other.autoType] : [])).filter(type => type==='sound' || !preset.autoTypes.includes(type));
         delete other.autoType;
       });
       AppState.presets.push(preset);
@@ -732,7 +740,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (AppState.getSelectedItem()) AppState.saveSnapshot();
       }
       setColor(picker.value, initial);
-      CanvasStrip.applyUIStyleToSelected(remember);
+      CanvasStrip.applyUIStyleToSelected();
       if (remember) initial = null;
     };
     picker.addEventListener('input', () => apply(false));
@@ -758,7 +766,7 @@ window.addEventListener('DOMContentLoaded', () => {
         AppState.useGradient = false;
         setFill(value);
       }
-      CanvasStrip.applyUIStyleToSelected(true);
+      CanvasStrip.applyUIStyleToSelected();
     }));
   }
 });
@@ -772,9 +780,19 @@ window.addEventListener('DOMContentLoaded', () => {
   loupe.innerHTML = '<canvas width="15" height="15"></canvas><span></span>';
   document.body.append(loupe);
   const preview = loupe.querySelector('canvas').getContext('2d');
+  let samplingSound=false;
   window.editorPicker = {
     start() {
       const previous = AppState.activeTool;
+      if(previous==='text') {
+        samplingSound=true;
+        canvas.classList.add('sampling');
+        return ()=>{
+          samplingSound=false;
+          loupe.hidden=true;
+          canvas.classList.toggle('sampling',AppState.activeTool==='eyedropper');
+        };
+      }
       editor.setTool('eyedropper');
       return () => {
         if (AppState.activeTool === 'eyedropper') editor.setTool(previous);
@@ -788,7 +806,7 @@ window.addEventListener('DOMContentLoaded', () => {
   };
   canvas.addEventListener('pointerleave', () => { loupe.hidden = true; });
   canvas.addEventListener('pointermove', event => {
-    if (AppState.activeTool !== 'eyedropper') return;
+    if (!samplingSound && AppState.activeTool !== 'eyedropper') return;
     const hex = window.editorPicker.sample(event);
     loupe.hidden = !hex;
     if (!hex) return;

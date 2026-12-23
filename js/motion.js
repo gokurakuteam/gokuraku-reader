@@ -33,6 +33,29 @@
     window.gokuMotion = {
         get matches() { return root.dataset.motion === 'off'; },
         get light() { return root.dataset.motion === 'light'; },
+        dismissOverlay(overlay) {
+            if (overlay.inert) return;
+            if (this.matches || !overlay.animate) return overlay.remove();
+            overlay.inert = true;
+            const timing = { duration: 160, easing: 'ease-out', fill: 'forwards' };
+            if (!this.light) {
+                overlay.firstElementChild.animate([{ translate: '0 0' }, { translate: '0 8px' }], timing);
+            }
+            const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+            fade.finished.then(() => overlay.remove(), () => overlay.remove());
+        },
+        reveal(element) {
+            if (!element?.animate || this.matches) return;
+            const frames = this.light ? [{ opacity: .5 }, { opacity: 1 }] : [
+                { opacity: .4, translate: '0 5px' }, { opacity: 1, translate: '0 0' }
+            ];
+            return element.animate(frames, { duration: this.light ? 160 : 220, easing: 'ease-out' });
+        },
+        async removeClosedDialog(dialog) {
+            const transitions = (dialog.getAnimations?.() || []).filter(animation => animation.transitionProperty === 'opacity');
+            await Promise.allSettled(transitions.map(animation => animation.finished));
+            if (!dialog.open) dialog.remove();
+        },
         syncControls
     };
     document.addEventListener('change', ({ target }) => {

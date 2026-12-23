@@ -249,8 +249,58 @@ create or replace function public.reader_publish_v5(item jsonb) returns int
 language sql security invoker set search_path = '' as $$
     select public.reader_publish(item);
 $$;
+-- Guests may record a published chapter but cannot query visitor records.
+create table if not exists reader_publishing.guest_reads (
+    visitor uuid not null, manga int not null, chapter int not null,
+    opened timestamptz not null default now(),
+    primary key(visitor,manga,chapter)
+);
+alter table reader_publishing.guest_reads enable row level security;
+revoke all on reader_publishing.guest_reads from public, anon, authenticated;
+
+create or replace function public.reader_guest_open(device uuid, book_id int, part_id int)
+returns void language sql security definer set search_path = '' as $$
+    insert into reader_publishing.guest_reads(visitor,manga,chapter)
+    select device,book_id,part_id
+    where device is not null and part_id>0 and (
+        exists(select from reader_publishing.catalogue where manga=book_id and chapter_id=part_id)
+        or exists(select from reader_publishing.chapters where manga=book_id and id=part_id and published<=now())
+    )
+    on conflict(visitor,manga,chapter) do update set opened=now()
+    where reader_publishing.guest_reads.opened < now()-interval '5 minutes';
+$$;
+revoke all on function public.reader_guest_open(uuid,int,int) from public, authenticated;
+grant execute on function public.reader_guest_open(uuid,int,int) to anon;
+
+-- Cloud snapshots store localStorage values as strings. Ignore damaged imports.
+create or replace function reader_publishing.openings(raw text)
+returns table(manga text, chapter text, stamp timestamp)
+language plpgsql stable set search_path = '' as $$
+declare entries jsonb; entry jsonb;
+begin
+    begin
+        entries := raw::jsonb;
+    exception when data_exception then return;
+    end;
+    if jsonb_typeof(entries) is distinct from 'array' then return; end if;
+    for entry in select value from jsonb_array_elements(entries) limit 500 loop
+        if entry->>'opened' = 'true' and entry->>'timestamp' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$' then
+            begin
+                stamp := (entry->>'timestamp')::timestamptz at time zone 'Europe/Kyiv';
+            exception when data_exception then continue;
+            end;
+            manga := entry->>'mangaId';
+            chapter := entry->>'chapterId';
+            if stamp <= now() at time zone 'Europe/Kyiv' then return next; end if;
+        end if;
+    end loop;
+end;
+$$;
+revoke all on function reader_publishing.openings(text) from public;
+
 create or replace function public.reader_editor_stats() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
+declare today date := (now() at time zone 'Europe/Kyiv')::date;
 begin
     if not public.reader_is_admin() then raise insufficient_privilege; end if;
     return (
@@ -270,8 +320,46 @@ begin
                 count(*) filter(where kind='like') as likes,
                 count(*) filter(where kind='rating') as ratings
             from events where topic like 't:%' group by 1
+        ), catalogue as (
+            select manga, chapter_id, (payload->>'volume')::int as vol, (payload->>'chapter')::numeric as num
+            from reader_publishing.catalogue where chapter_id>0
+            union all
+            select manga,id,volume,number from reader_publishing.chapters where published<=now()
+        ), ordered as (
+            select manga::text, chapter_id::text as chapter,
+                row_number() over(partition by manga order by vol,num,chapter_id) as pos from catalogue
+        ), openings as (
+            select 'u:'||s.user_id as user_id,o.*
+            from public.reader_state s
+            cross join lateral reader_publishing.openings(s.payload->>'mangaHistory') o
+            union all
+            select 'g:'||visitor,manga::text,chapter::text,opened at time zone 'Europe/Kyiv'
+            from reader_publishing.guest_reads
+        ), history as (
+            select user_id,manga,chapter,max(stamp) as stamp,
+                bool_or(c.pos=1) over(partition by user_id,manga) as started
+            from openings join ordered c using(manga,chapter)
+            group by user_id,manga,chapter,c.pos
+        ), reads as (
+            select manga,chapter,count(*) as readers,count(*) filter(where started) as retained,
+                count(*) filter(where stamp::date >= today-6) as week,
+                count(*) filter(where stamp::date between today-13 and today-7) as previous
+            from history group by manga,chapter
+        ), hours as (
+            select stamp::date as day,extract(hour from stamp) as hour,count(*) as n
+            from history where stamp::date >= today-29 group by 1,2
+        ), feedback as (
+            select split_part(topic,':',2) as manga, split_part(topic,':',4) as chapter,
+                count(*) filter(where kind='comment') as comments,
+                count(*) filter(where kind='reaction') as reactions
+            from events where topic like 't:%:c:%' group by 1,2
         )
         select jsonb_build_object(
+            'today',today,'audience',(select count(distinct user_id) from history),
+            'guests',(select count(distinct user_id) from history where user_id like 'g:%'),
+            'reads',coalesce((select jsonb_agg(r) from reads r),'[]'),
+            'hours',coalesce((select jsonb_agg(h) from hours h),'[]'),
+            'feedback',coalesce((select jsonb_agg(f) from feedback f),'[]'),
             'titles',coalesce((select jsonb_agg(t order by comments+reactions+likes+ratings desc,manga) from totals t),'[]'),
             'users',coalesce((select jsonb_agg(jsonb_build_object(
                 'login',coalesce(i.identity_data->>'user_name',i.identity_data->>'preferred_username'),

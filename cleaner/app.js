@@ -1132,6 +1132,11 @@ function setPanelSize(value = mobile.matches ? panel.offsetHeight : panel.offset
   resizeHandle.setAttribute('aria-valuenow', String(size));
 }
 
+function rememberPanelWidth(){
+  if(!mobile.matches && matchMedia('(hover:hover) and (pointer:fine)').matches){
+    try { localStorage.setItem('cleaner-panel-width',resizeHandle.getAttribute('aria-valuenow')); } catch {}
+  }
+}
 let panelDrag;
 resizeHandle.onpointerdown = (event) => {
   if (event.button !== 0 || panelDrag) return;
@@ -1152,7 +1157,7 @@ window.addEventListener('pointermove', (event) => {
   setPanelSize(panelDrag.size + panelDrag.start - position);
 });
 function stopPanelDrag(event) {
-  if (panelDrag?.id === event.pointerId) panelDrag = null;
+  if (panelDrag?.id === event.pointerId) { rememberPanelWidth(); panelDrag = null; }
 }
 window.addEventListener('pointerup', stopPanelDrag);
 window.addEventListener('pointercancel', stopPanelDrag);
@@ -1165,9 +1170,16 @@ resizeHandle.onkeydown = (event) => {
   const size = mobile.matches ? panel.offsetHeight : panel.offsetWidth;
   const limits = { Home: 0, End: Infinity, [grow]: size + 16, [shrink]: size - 16 };
   setPanelSize(limits[event.key]);
+  rememberPanelWidth();
 };
 window.addEventListener('resize', () => setPanelSize());
 setPanelSize();
+if(!mobile.matches && matchMedia('(hover:hover) and (pointer:fine)').matches){
+  try {
+    const saved=Number(localStorage.getItem('cleaner-panel-width'));
+    if(saved>0)setPanelSize(saved);
+  } catch {}
+}
 
 for (const id of ['size','color']) {
   $('quick-' + id).oninput = event => {

@@ -2,7 +2,7 @@ Object.assign(window.CanvasStrip, {
   // --- ПЛАВАЮЧИЙ РЕДАКТОР ТЕКСТУ ЗА ПОДВІЙНИМ КЛІКОМ НА ПОЛОТНІ ---
   openInlineEditor(item) {
     if (!item || item.type === 'png') return;
-    AppState.saveSnapshot();
+    if(this.soundDraft?.item!==item) AppState.saveSnapshot();
     this.editingItem = item;
     this.inlineInitialValue = item.lines?.length ? item.lines.join('\n') : item.rawText || '';
     const g = this.getItemGlobalRect(item);
@@ -36,6 +36,16 @@ Object.assign(window.CanvasStrip, {
     if (!this.editingItem) return;
     const changed = this.inlineEditor.value !== this.inlineInitialValue;
     if (changed && !cancel) Object.assign(this.editingItem, this.inlineTextChanges());
+    if(this.soundDraft?.item===this.editingItem) {
+      const item=this.editingItem;
+      if(cancel || !item.rawText.trim()) {
+        AppState.items=AppState.items.filter(v=>v!==item);
+        AppState.selectedId=null;
+      } else {
+        SoundFX.remember(item);
+      }
+      this.soundDraft=null;
+    }
     this.inlineMouseAnchor = null;
     this.editingItem = null;
     this.inlineEditor.hidden = true;
@@ -60,6 +70,7 @@ Object.assign(window.CanvasStrip, {
     const y = local.y - (item.textOffsetY || 0);
     const lines = this.inlineEditor.value.split('\n');
     const ctx = this.ctx;
+    if(item.soundShape) return SoundShape.pointer(ctx,item,x,y);
     const rows = TextEngine.placements(ctx, item, lines, item.style.fontSize || 42);
     const index = rows.reduce((best, row, i) => Math.abs(row.y - y) < Math.abs(rows[best].y - y) ? i : best, 0);
     const line = lines[index];
@@ -164,6 +175,7 @@ Object.assign(window.CanvasStrip, {
     }
 
     this.canvas.addEventListener('dblclick', (e) => {
+      if(SoundShape.enabled(AppState.getSelectedItem())) return;
       if (AppState.showingOriginal || ['brush','mask'].includes(AppState.activeTool) || e.altKey) return;
       const rect = this.canvas.getBoundingClientRect();
       const world = this.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
@@ -190,6 +202,18 @@ Object.assign(window.CanvasStrip, {
       textEdit = null;
       this.inlinePreviousValue = value;
       this.requestRender();
+      if(this.soundDraft && (!this.editingItem.soundShape || this.editingItem.soundShape.mode==='straight') && value) {
+        const item=this.editingItem;
+        SoundShape.fitText(item,value,this.soundDraft.fit);
+        if(!this.soundDraft.fit) {
+          const {w,h}=item;
+          const ed=this.inlineEditor,scale=AppState.camera.scale;
+          const {cx,cy}=this.getItemGlobalRect(item);
+          const center=this.worldToScreen(cx,cy);
+          Object.assign(ed.style,{width:w*scale+'px',height:h*scale+'px',
+            left:center.x-w*scale/2+'px',top:center.y-h*scale/2+'px'});
+        }
+      }
       document.getElementById('prop-text').value = this.inlineEditor.value;
       this.markProjectChanged();
     });
@@ -218,6 +242,14 @@ Object.assign(window.CanvasStrip, {
       }
     });
 
+    // Commit before a panel action without replacing the button under the pointer.
+    document.getElementById('sound-panel').addEventListener('mousedown',e=>{
+      if(this.editingItem && this.inlineEditor.value.trim()) {
+        this.keepSoundPanel=true;
+        this.closeInlineEditor();
+        this.keepSoundPanel=false;
+      }
+    });
     this.inlineEditor.addEventListener('blur', () => {
       this.closeInlineEditor();
     });
@@ -324,18 +356,6 @@ Object.assign(window.CanvasStrip, {
         return;
       }
 
-      if (tool === 'eraser') {
-        const hit = this.hitTest(world.x, world.y, false);
-        if (hit?.item) {
-          AppState.saveSnapshot();
-          AppState.items = AppState.items.filter(i => i.id !== hit.item.id);
-          AppState.selectedId = null;
-          this.syncUIFromSelection();
-          this.markProjectChanged?.();
-          this.requestRender();
-        }
-        return;
-      }
 
       if (e.altKey && (tool === 'pointer' || tool === 'bubble')) {
         this.dragState = { mode: 'detect', startSX: sx, startSY: sy, clickWorld: world };
@@ -350,29 +370,23 @@ Object.assign(window.CanvasStrip, {
       }
 
       if (tool === 'text') {
-        const hit = this.hitTest(world.x, world.y, true);
-        if (hit?.item && hit.item.type === 'bubble') {
-          AppState.selectedId = hit.item.id;
-          this.setTool('pointer');
-          this.syncUIFromSelection();
-          this.openInlineEditor(hit.item);
-          return;
-        }
-        const page = AppState.getPageAtPoint(world.x, world.y);
-        if (!page) return;
-        AppState.saveSnapshot();
-        const newText = this.createDefaultItem('text', page.id, world.x - (page.xOffset || 0) - 90, world.y - page.yOffset - 35, 180, 70);
-        newText.rawText = '';
-        newText.lines = [];
-        AppState.items.push(newText);
-        AppState.selectedId = newText.id;
-        this.setTool('pointer');
-        this.syncUIFromSelection();
-        this.markProjectChanged?.();
-        this.openInlineEditor(newText);
+        const page=AppState.getPageAtPoint(world.x,world.y);
+        if(page && (!SoundShape.target || SoundShape.target.pageId===page.id))
+          this.dragState={mode:'sound',shape:SoundShape.mode,page,start:world,end:world,points:[world]};
         return;
       }
 
+      const selected=AppState.getSelectedItem();
+      if(SoundShape.enabled(selected)) {
+        const part=SoundShape.hit(selected,world);
+        SoundShape.selected=part?.index??-1;
+        if(part) {
+          AppState.saveSnapshot();
+          this.dragState={mode:'letter',item:selected,...part,initial:selected.soundShape.edits?.[part.index]||{}};
+        }
+        this.requestRender();
+        return;
+      }
       // Режим 'pointer' (Вказівник)
       const hit = this.hitTest(world.x, world.y, false);
       if (hit) {
@@ -381,10 +395,17 @@ Object.assign(window.CanvasStrip, {
         AppState.saveSnapshot();
         const g = this.getItemGlobalRect(hit.item);
 
-        if (e.ctrlKey && hit.item.type !== 'png') {
+        if(hit.handle==='strength') {
+          const stack=SoundFX.layers(hit.item);
+          SoundFX.assign(hit.item,stack);
+          const layer=stack[SoundFX.index];
+          this.dragState={mode:'strength',item:hit.item,layer,startSY:sy,initial:layer.bend};
+          this.effectEditing=hit.item;
+        } else if (e.ctrlKey && hit.item.type !== 'png') {
           this.dragState = {mode:'skew', item:hit.item, startSX:sx, startSY:sy, initial:{...hit.item.effects}};
         } else if (hit.handle === 'rotate') {
-          this.dragState = { mode: 'rotate', item: hit.item, cx: g.cx, cy: g.cy };
+          this.dragState = { mode: 'rotate', item: hit.item, cx: g.cx, cy: g.cy,
+            initialAngle:hit.item.angle||0,startAngle:Math.atan2(world.y-g.cy,world.x-g.cx) };
         } else if (hit.handle === 'body') {
           this.dragState = {
             mode: 'move',
@@ -401,6 +422,8 @@ Object.assign(window.CanvasStrip, {
             item: hit.item,
             startWX: world.x,
             startWY: world.y,
+            liveSize:hit.item.type==='text'||!!hit.item.soundShape,
+            startSize:hit.item.style?.fontSize||42,
             origContour: hit.item.contour,
             origRect: { x: hit.item.x, y: hit.item.y, w: hit.item.w, h: hit.item.h }
           };
@@ -413,6 +436,20 @@ Object.assign(window.CanvasStrip, {
       this.requestRender();
     });
 
+    this.canvas.addEventListener('mousemove',e=>{
+      if(this.dragState) return;
+      const item=AppState.getSelectedItem();
+      const p=this.screenToWorld(e.offsetX,e.offsetY);
+      let cursor='';
+      if(item && AppState.activeTool==='pointer' && !this.spacePressed) {
+        const handle=SoundShape.enabled(item)?SoundShape.hit(item,p)?.action:this.hitTest(p.x,p.y)?.handle;
+        if(handle==='rotate') cursor='url(rotate.svg) 13 13, grab';
+        else if(handle==='move') cursor='move';
+        else if(handle==='scale') cursor='nwse-resize';
+        else if(handle && /^[nsew]{1,2}$/.test(handle)) cursor=handle+'-resize';
+      }
+      this.canvas.style.cursor=cursor;
+    });
     window.addEventListener('mousemove', (e) => {
       if (this.editingItem && this.inlineMouseAnchor != null) {
         this.setInlineSelection(this.inlinePointerOffset(e));
@@ -425,7 +462,19 @@ Object.assign(window.CanvasStrip, {
       const world = this.screenToWorld(sx, sy);
       const st = this.dragState;
 
-      if (st.mode === 'skew') {
+      if(st.mode==='letter') {
+        SoundShape.drag(st,world);
+      } else if(st.mode==='sound') {
+        st.end=world;
+        const last=st.points.at(-1);
+        if(Math.hypot(world.x-last.x,world.y-last.y)*AppState.camera.scale>=2) st.points.push(world);
+        if(st.points.length>=1024) st.points=SoundShape.sample(st.points);
+      } else if(st.mode==='strength') {
+        const min=SoundFX.types[st.layer.warp].paint?0:-100;
+        st.layer.bend=Math.max(min,Math.min(100,Math.round(st.initial+st.startSY-sy)));
+        const range=document.querySelector('.sound-layer.current input[type=range]');
+        if(range) {range.value=st.layer.bend;range.nextElementSibling.value=range.value+'%';}
+      } else if (st.mode === 'skew') {
         const dx=sx-st.startSX,dy=sy-st.startSY;
         if(!st.axis && Math.hypot(dx,dy)<3) return;
         st.axis ||= Math.abs(dx)>=Math.abs(dy)?'skew':'skewY';
@@ -478,13 +527,16 @@ Object.assign(window.CanvasStrip, {
         st.item.y = ny;
       } else if (st.mode === 'rotate') {
         const angleRad = Math.atan2(world.y - st.cy, world.x - st.cx);
-        let deg = Math.round((angleRad * 180) / Math.PI + 90);
+        let deg = Math.round(st.initialAngle+(angleRad-st.startAngle)*180/Math.PI);
+        deg=((deg+540)%360+360)%360-180;
         if (e.shiftKey) deg = Math.round(deg / 15) * 15;
         st.item.angle = deg;
         document.getElementById('prop-angle').value = deg;
       } else if (st.mode === 'resize') {
-        const dx = world.x - st.startWX;
-        const dy = world.y - st.startWY;
+        const angle=st.liveSize?(st.item.angle||0)*Math.PI/180:0;
+        const c=Math.cos(angle),s=Math.sin(angle);
+        const dx=(world.x-st.startWX)*c+(world.y-st.startWY)*s;
+        const dy=(world.y-st.startWY)*c-(world.x-st.startWX)*s;
         const r = { ...st.origRect };
         if (st.handle.includes('e')) r.w = Math.max(20, r.w + dx);
         if (st.handle.includes('s')) r.h = Math.max(20, r.h + dy);
@@ -509,6 +561,18 @@ Object.assign(window.CanvasStrip, {
           if (st.handle.includes('w')) r.x = x + w - r.w;
           if (st.handle.includes('n')) r.y = y + h - r.h;
         }
+        if(st.liveSize) {
+          const mx=r.x-st.origRect.x+(r.w-st.origRect.w)/2;
+          const my=r.y-st.origRect.y+(r.h-st.origRect.h)/2;
+          r.x+=mx*(c-1)-my*s;
+          r.y+=my*(c-1)+mx*s;
+          const item=st.item;
+          if(!item.soundShape && item.lines?.length===1) item.soundShape=SoundShape.straight(item);
+          const ratio=item.soundShape?r.h/st.origRect.h:Math.min(r.w/st.origRect.w,r.h/st.origRect.h);
+          item.style.fontSize=Math.max(.25,st.startSize*ratio);
+          if(item.fixedFontSize) item.fixedFontSize=item.style.fontSize;
+          this.effectEditing=item;
+        }
         st.item.x = r.x;
         st.item.y = r.y;
         st.item.w = r.w;
@@ -528,6 +592,52 @@ Object.assign(window.CanvasStrip, {
       this.inlineMouseAnchor = null;
       const st = this.dragState;
       if (!st || st.mode === 'brush') return;
+      if(st.mode==='strength') {
+        this.effectEditing=false;
+        SoundFX.remember(st.item);
+        this.markProjectChanged();
+      }
+      if(st.mode==='sound') {
+        const {page,start,end}=st;
+        const dx=end.x-start.x,dy=end.y-start.y,length=Math.hypot(dx,dy);
+        const dragged=length*AppState.camera.scale>5;
+        const w=dragged?Math.max(28,length):180,h=dragged?Math.max(20,w*.4):70;
+        const item=this.createDefaultItem('text',page.id,start.x+(dragged?dx/2:0)-(page.xOffset||0)-w/2,
+          start.y+(dragged?dy/2:0)-page.yOffset-h/2,w,h);
+        Object.assign(item,{manualTextLayout:true,padding:0,autoPadding:false,angle:dragged?Math.atan2(dy,dx)*180/Math.PI:0});
+        if(st.shape!=='straight') {
+          if(!SoundShape.fit(item,st)) {
+            this.dragState=null;
+            this.activity('Протягніть довшу лінію або обведіть форму',true);
+            this.requestRender();
+            return;
+          }
+          if(SoundShape.target) {
+            AppState.saveSnapshot();
+            const target=SoundShape.target;
+            for(const k of ['x','y','w','h','angle','soundShape','textOffsetX','textOffsetY']) target[k]=item[k];
+            target.style.fontSize=item.style.fontSize;
+            SoundShape.applyDraft(target);
+            this.dragState=null;
+            this.setTool('pointer');
+            this.syncUIFromSelection();this.markProjectChanged();this.requestRender();
+            return;
+          }
+        }
+        AppState.saveSnapshot(!!SoundShape.draft?.source);
+        const preset=SoundFX.pending || SoundFX.presets()[0];
+        SoundFX.apply(item,preset);
+        SoundShape.applyDraft(item);
+        if(dragged && (!item.soundShape || item.soundShape.mode==='straight')) item.style.fontSize=h*.7;
+        AppState.items.push(item);
+        const placed=SoundShape.placeText(item,dragged);
+        if(!placed) this.soundDraft={item,fit:dragged};
+        AppState.selectedId=item.id;
+        this.setTool('pointer');
+        this.syncUIFromSelection();
+        this.markProjectChanged();
+        if(!placed) this.openInlineEditor(item);
+      }
       if (st.mode === 'detect') {
         const rect = this.canvas.getBoundingClientRect();
         const moved = Math.hypot(e.clientX - rect.left - st.startSX, e.clientY - rect.top - st.startSY);
@@ -539,12 +649,14 @@ Object.assign(window.CanvasStrip, {
         this.setTool('pointer');
         this.syncUIFromSelection();
       }
+      if(st.mode==='letter') this.markProjectChanged();
+      if(st.mode==='resize' && st.liveSize) this.effectEditing=false;
       if (st?.mode === 'resize' && (st.item.w !== st.origRect.w || st.item.h !== st.origRect.h)) {
-        if (st.item.manualTextLayout && !st.item.fixedFontSize) {
+        if (!st.liveSize && st.item.manualTextLayout && !st.item.fixedFontSize) {
           const scale = Math.min(st.item.w / st.origRect.w, st.item.h / st.origRect.h);
           st.item.style.fontSize = Math.max(0.25, (st.item.style.fontSize || 42) * scale);
         }
-        AppState.autoFitItemText(st.item);
+        if(!st.liveSize) AppState.autoFitItemText(st.item);
         this.syncUIFromSelection();
       }
       if (['move', 'rotate', 'resize','skew'].includes(st.mode) || (st.mode === 'draw' && st.item)) {

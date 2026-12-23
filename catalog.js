@@ -1,9 +1,10 @@
 import { editions, matchesTitle } from './js/editions.js';
 import { communitySession } from './js/cloud.js';
 import { MangaCard } from './js/components.js';
-import { getEffectiveCover } from './storage-manager.js';
+import { getEffectiveCover, getBookmarks } from './storage-manager.js';
 
-export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
+import {desktop} from './js/reading.js';
+export function initCatalog(mangaData, initialGenres = [], initialSearch = '', params = null) {
     let scores = new Map();
     let sortRequest = 0;
     async function readScores() {
@@ -28,10 +29,13 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         await Promise.all(Array.from({length: 4}, worker));
         return next;
     }
-    function label(m) {
-        const rating = activeFilters.sort === 'readers'
+    function ratingFor(m) {
+        return activeFilters.sort === 'readers'
             ? scores.get(m.id)?.rating
             : editions[m.id]?.mu;
+    }
+    function label(m) {
+        const rating = ratingFor(m);
         return rating ? '★ ' + rating : '';
     }
 
@@ -68,7 +72,16 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
     const sheetApplyBtn = document.getElementById('sheet-apply-btn');
 
     // Quick View Modal
-    const modalOverlay = document.getElementById('modal-overlay');
+    let modalOverlay = document.getElementById('modal-overlay');
+    if(desktop.matches && modalOverlay){
+        const dialog=document.createElement('dialog');
+        dialog.className=modalOverlay.className;
+        dialog.id=modalOverlay.id;
+        dialog.setAttribute('aria-label','Огляд тайтла');
+        dialog.append(...modalOverlay.childNodes);
+        modalOverlay.replaceWith(dialog);
+        modalOverlay=dialog;
+    }
     const qvCloseBtn = document.getElementById('qv-close-btn');
     const modalContentArea = document.getElementById('modal-content-area');
 
@@ -87,19 +100,27 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
     const sortedGenres = Object.keys(genreCounts).sort((a, b) => genreCounts[b] - genreCounts[a]);
 
     // Active state
-    const savedViewMode = localStorage.getItem('catalog_view_mode') || 'grid';
+    const restored=desktop.matches?params:null;
+    const savedViewMode = ['stream','grid'].includes(restored?.get('view'))?restored.get('view'): localStorage.getItem('catalog_view_mode') || 'grid';
     let currentShowcaseId = null;
 
+    function ratingThreshold(value) {
+        const rating = Number(value);
+        return rating > 0 && rating <= 10 && Number.isInteger(rating * 10)
+            ? String(rating) : 'all';
+    }
     let activeFilters = {
         search: (initialSearch || '').trim(),
         type: 'all',
         status: 'all',
-        length: 'all',
-        sort: 'newest',
+        rating: ratingThreshold(restored?.get('rating')),
+        saved: restored?.get('saved') === 'hide' ? 'hide' : 'all',
+        length: ['short','medium','long'].includes(restored?.get('length'))?restored.get('length'):'all',
+        sort: [...document.querySelectorAll('#catalog-sort-options button')].find(b=>b.value===restored?.get('sort'))?.value||'newest',
         view: savedViewMode,
         genres: {
-            include: Array.isArray(initialGenres) ? [...initialGenres].filter(Boolean) : [],
-            exclude: []
+            include: Array.isArray(initialGenres) ? [...initialGenres].filter(g=>sortedGenres.includes(g)) : [],
+            exclude: (restored?.get('exclude')||'').split(',').filter(g=>sortedGenres.includes(g))
         }
     };
 
@@ -250,8 +271,24 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
     }
 
     // 3. FAST BENTO & SIDEBAR FILTER HANDLERS
+    function updateRatingLabel(slider) {
+        const text = slider.valueAsNumber === 0 ? 'Усі' : slider.value + '+';
+        slider.setAttribute('aria-valuetext', text);
+        slider.closest('.catalog-rating').querySelector('.rating-value').textContent = text;
+    }
+
+    function syncRating() {
+        const value = activeFilters.rating === 'all' ? 0 : Number(activeFilters.rating);
+        document.querySelectorAll('.catalog-rating').forEach(label => {
+            const slider = label.querySelector('input');
+            slider.value = value;
+            updateRatingLabel(slider);
+        });
+    }
+
     function setFilter(key, value) {
         activeFilters[key] = value;
+        if (key === 'rating') syncRating();
 
         // Synchronize all matching button chips across Bento ribbon, sidebar, and mobile sheet
         const attrName = key === 'length' ? 'data-len' : `data-${key}`;
@@ -267,14 +304,27 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
     function bindFilterChipContainer(container) {
         if (!container) return;
+        const slider = container.querySelector('.catalog-rating input');
+        slider?.addEventListener('input', () => updateRatingLabel(slider));
+        slider?.addEventListener('change', () => {
+            const rating = ratingThreshold(slider.value);
+            if (rating !== activeFilters.rating) setFilter('rating', rating);
+        });
         container.querySelectorAll('.b-filter-chip').forEach(button => {
+            const attr = ['type', 'status', 'len', 'saved'].find(name => name in button.dataset);
+            if (attr) {
+                const key = attr === 'len' ? 'length' : attr;
+                button.classList.toggle('active', button.dataset[attr] === activeFilters[key]);
+            }
             button.setAttribute('aria-pressed', button.classList.contains('active'));
         });
         container.addEventListener('click', (e) => {
             const chip = e.target.closest('.b-filter-chip');
             if (!chip) return;
 
-            if (chip.hasAttribute('data-type')) {
+            if (chip.hasAttribute('data-saved')) {
+                setFilter('saved', chip.dataset.saved);
+            } else if (chip.hasAttribute('data-type')) {
                 setFilter('type', chip.getAttribute('data-type'));
             } else if (chip.hasAttribute('data-status')) {
                 setFilter('status', chip.getAttribute('data-status'));
@@ -284,6 +334,11 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         });
     }
 
+    for (const key of ['type', 'status']) {
+        const value = params?.get(key);
+        if (value && Array.from(document.querySelectorAll(`.b-filter-chip[data-${key}]`))
+            .some(chip => chip.dataset[key] === value)) activeFilters[key] = value;
+    }
     document.querySelectorAll('.hybrid-bento-strip, .classic-sidebar').forEach(bindFilterChipContainer);
 
     // 4. RESET ALL FILTERS
@@ -292,6 +347,8 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         activeFilters.type = 'all';
         activeFilters.status = 'all';
         activeFilters.length = 'all';
+        activeFilters.rating = 'all';
+        activeFilters.saved = 'all';
         activeFilters.genres.include = [];
         activeFilters.genres.exclude = [];
 
@@ -303,8 +360,10 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         activeFilters.sort = 'newest';
         syncSort();
 
+        syncRating();
+
         // Reset fast chips UI
-        ['type', 'status', 'length'].forEach(key => {
+        ['type', 'status', 'length', 'saved'].forEach(key => {
             const attr = key === 'length' ? 'data-len' : `data-${key}`;
             document.querySelectorAll(`.b-filter-chip[${attr}]`).forEach(b => {
                 const selected = b.getAttribute(attr) === 'all';
@@ -354,12 +413,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
         renderManga(!initial);
 
-        if (!initial && mangaGrid && !window.gokuMotion.matches) {
-            viewAnimation = mangaGrid.animate([
-                { opacity: 0, transform: 'translateY(14px)' },
-                { opacity: 1, transform: 'translateY(0)' }
-            ], { duration: 320, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
-        }
+        if (!initial) viewAnimation = window.gokuMotion.reveal(mangaGrid);
     }
 
     if (vtGrid) vtGrid.addEventListener('click', () => setViewMode('grid'));
@@ -375,7 +429,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
             searchDebounceTimer = setTimeout(() => {
                 activeFilters.search = val;
-                renderManga();
+                renderManga(false, true);
                 updateActiveFiltersUI();
             }, 150);
         });
@@ -444,11 +498,15 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 options[(options.indexOf(event.target) + step + options.length) % options.length].focus();
             }
         });
-        options.forEach(option => option.addEventListener('click', async () => {
+        options.forEach(option => option.addEventListener('click', () => {
             closeSort(true);
-            if (activeFilters.sort === option.value) return;
+            selectSort(option.value);
+        }));
+        async function selectSort(value) {
             const request = ++sortRequest;
-            if (option.value === 'readers') {
+            if (activeFilters.sort === value) return;
+            if (value === 'readers') {
+                const option = options.find(button => button.value === value);
                 const notice = document.createElement('span');
                 notice.setAttribute('role','status');
                 notice.textContent = 'Завантаження оцінок…';
@@ -464,20 +522,25 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                     return;
                 } finally { option.disabled = false; }
             }
-            activeFilters.sort = option.value;
+            activeFilters.sort = value;
             syncSort();
-            renderManga();
+            renderManga(true);
+            viewAnimation?.cancel();
+            viewAnimation = window.gokuMotion.reveal(mangaGrid);
             updateActiveFiltersUI();
-        }));
+        }
     }
 
     // 7. ACTIVE CHIPS BAR
+    let previousChips = '';
     function updateActiveFiltersUI() {
         if (!activeChipsStrip) return;
 
         const totalActive = (activeFilters.search ? 1 : 0) +
             (activeFilters.type !== 'all' ? 1 : 0) +
             (activeFilters.status !== 'all' ? 1 : 0) +
+            (activeFilters.rating !== 'all' ? 1 : 0) +
+            (activeFilters.saved === 'hide' ? 1 : 0) +
             (activeFilters.length !== 'all' ? 1 : 0) +
             activeFilters.genres.include.length +
             activeFilters.genres.exclude.length;
@@ -489,6 +552,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         if (totalActive === 0) {
             activeChipsStrip.style.display = 'none';
             activeChipsStrip.innerHTML = '';
+            previousChips = '';
             return;
         }
 
@@ -498,7 +562,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         if (activeFilters.search) {
             html += `
                 <div class="act-chip" data-role="remove-search">
-                    Пошук: "${activeFilters.search}"
+                    <span class="search-label"></span>
                     <span class="act-chip-remove">&times;</span>
                 </div>
             `;
@@ -520,6 +584,14 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                     <span class="act-chip-remove">&times;</span>
                 </div>
             `;
+        }
+
+        if (activeFilters.rating !== 'all') {
+            html += `<div class="act-chip" data-role="remove-rating">Оцінка ${activeFilters.rating}+ <span class="act-chip-remove">&times;</span></div>`;
+        }
+
+        if (activeFilters.saved === 'hide') {
+            html += '<div class="act-chip" data-role="remove-saved">Без збережених <span class="act-chip-remove">&times;</span></div>';
         }
 
         if (activeFilters.length !== 'all') {
@@ -553,7 +625,12 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
         });
 
         html += `<button type="button" class="act-clear-all" id="act-clear-all-btn">Скинути всі</button>`;
-        activeChipsStrip.innerHTML = html;
+        if (previousChips !== html) {
+            activeChipsStrip.innerHTML = html;
+            previousChips = html;
+        }
+        const label = activeChipsStrip.querySelector('.search-label');
+        if (label) label.textContent = `Пошук: "${activeFilters.search}"`;
     }
 
     if (activeChipsStrip) {
@@ -577,6 +654,10 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 setFilter('type', 'all');
             } else if (role === 'remove-status') {
                 setFilter('status', 'all');
+            } else if (role === 'remove-rating') {
+                setFilter('rating', 'all');
+            } else if (role === 'remove-saved') {
+                setFilter('saved', 'all');
             } else if (role === 'remove-length') {
                 setFilter('length', 'all');
             } else if (role === 'toggle-genre') {
@@ -587,8 +668,26 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
     }
 
     // 8. RENDER CATALOG (GRID or STREAM)
-    function renderManga(switchingView = false) {
+    function renderManga(switchingView = false, typing = false) {
+        if(desktop.matches && location.hash.split('?')[0]==='#catalog' && mangaGrid.isConnected){
+            const {genres,...values}=activeFilters;
+            const query=new URLSearchParams();
+            for(const [key,value] of Object.entries({...values,genres:genres.include.join(','),exclude:genres.exclude.join(',')})){
+                if(value && value!=='all')query.set(key,value);
+            }
+            history.replaceState(history.state,'','#catalog?'+query);
+        }
         let filtered = [...mangaData];
+
+        if (activeFilters.saved === 'hide') {
+            const savedIds = new Set(getBookmarks().categories.flatMap(category => category.mangaIds));
+            filtered = filtered.filter(m => !savedIds.has(m.id));
+        }
+
+        if (activeFilters.rating !== 'all') {
+            const minimum = Number(activeFilters.rating);
+            filtered = filtered.filter(m => ratingFor(m) >= minimum);
+        }
 
         // Search Filter
         if (activeFilters.search) {
@@ -675,7 +774,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 <div class="catalog-empty-state">
                     <i data-lucide="search-x" class="catalog-empty-icon"></i>
                     <h3>Нічого не знайдено</h3>
-                    <p>За вашим запитом не знайдено жодного тайтлу. Спробуйте змінити фільтри або скинути параметри пошуку.</p>
+                    <p>За твоїм запитом не знайдено жодного тайтлу. Спробуй змінити фільтри або скинути параметри пошуку.</p>
                     <button type="button" class="b-filter-chip active" id="empty-reset-btn">Скинути всі фільтри</button>
                 </div>
             `;
@@ -694,9 +793,9 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 const pageUrl = m.pageUrl || `#title?id=${m.slug || m.id}`;
                 return `
                     <article class="hm-card">
-                        <div class="hm-cover-wrap">
+                        <a class="hm-cover-wrap" href="${pageUrl}" aria-label="Відкрити тайтл">
                             <img src="${cover}" alt="" class="hm-cover" loading="lazy" decoding="async">
-                        </div>
+                        </a>
                         <div class="hm-card-info">
                             <div>
                                 <div class="stream-head-row">
@@ -724,6 +823,8 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 `;
             }).join('');
 
+            if (!switchingView && !typing) window.gokuMotion.reveal(mangaGrid);
+
             // Bind quick view buttons
             mangaGrid.querySelectorAll('[data-quick-id]').forEach(btn => {
                 btn.addEventListener('click', () => {
@@ -745,7 +846,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                 card.setAttribute('last-chapter', [`Розділ ${lastCh}`, label(manga)].filter(Boolean).join(' · '));
                 card.setAttribute('status', manga.status || 'Виходить');
 
-                if (!switchingView && !window.gokuMotion.matches && index < (window.gokuMotion.light ? 6 : 12)) {
+                if (!typing && !switchingView && !window.gokuMotion.matches && index < (window.gokuMotion.light ? 6 : 12)) {
                     card.classList.add('manga-card-animate');
                     card.style.animationDelay = `${index * 0.02}s`;
                 }
@@ -785,7 +886,7 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
                         ${(manga.genres || []).map(g => `<span class="stream-tag">${g}</span>`).join('')}
                     </div>
                     <p class="qv-desc">
-                        Якісний український переклад від команди Gokuraku. Читайте зручно, без реклами та у високій роздільній здатності.
+                        Якісний український переклад від команди Gokuraku. Читай зручно, без реклами та у високій роздільній здатності.
                     </p>
                     <div class="qv-foot">
                         <a href="${pageUrl}" class="sc-read-btn qv-main-btn">
@@ -796,7 +897,11 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
             </div>
         `;
 
+        if(modalOverlay.showModal) {
+            modalOverlay.showModal();
+        }
         modalOverlay.classList.add('open');
+        if(modalOverlay.open) qvCloseBtn.focus();
         document.body.style.overflow = 'hidden';
 
         if (window.lucide) {
@@ -806,12 +911,15 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
 
     function closeQuickView() {
         if (!modalOverlay) return;
+        if(modalOverlay.open) modalOverlay.close();
         modalOverlay.classList.remove('open');
         document.body.style.overflow = '';
     }
 
     if (qvCloseBtn) qvCloseBtn.addEventListener('click', closeQuickView);
     if (modalOverlay) {
+        modalOverlay.oncancel=closeQuickView;
+        window.addEventListener('hashchange',()=>{if(modalOverlay.classList.contains('open'))closeQuickView()},{once:true});
         modalOverlay.addEventListener('click', (e) => {
             if (e.target === modalOverlay) closeQuickView();
         });
@@ -873,6 +981,8 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
             </div>
         `;
 
+        const rating = document.querySelector('.hybrid-bento-strip .catalog-rating').cloneNode(true);
+        sheetContentBody.querySelector('[data-filter-group="length"]').closest('.cs-section').after(rating);
         bindFilterChipContainer(sheetContentBody);
 
         const mobileGenreSearch = document.getElementById('mobile-genre-search');
@@ -919,9 +1029,23 @@ export function initCatalog(mangaData, initialGenres = [], initialSearch = '') {
     if (sheetResetBtn) sheetResetBtn.addEventListener('click', resetAllFilters);
 
     // 11. INITIALIZATION
+    if(activeFilters.sort==='readers'){
+        const request=++sortRequest;
+        readScores().then(result=>{
+            if(request!==sortRequest || !mangaGrid.isConnected || activeFilters.sort!=='readers')return;
+            scores=result;
+            renderManga();
+        }).catch(()=>{
+            if(request!==sortRequest || !mangaGrid.isConnected || activeFilters.sort!=='readers')return;
+            activeFilters.sort='newest';
+            syncSort();
+            renderManga();
+        });
+    }
     setViewMode(savedViewMode, true);
     rollNextRandomTitle(false);
     populateMobileSheet();
+    syncRating();
     updateActiveFiltersUI();
 
     if (window.lucide) {

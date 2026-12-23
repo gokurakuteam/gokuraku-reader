@@ -7,6 +7,14 @@
   }
   if (!state.folders.some(f => f.id === state.active)) state.active = state.folders[0].id;
   const current = () => state.folders.find(f => f.id === state.active);
+  // Older installations shared one collection across titles.
+  if (!state.effectsMigrated) {
+    try {
+      const legacy = JSON.parse(localStorage.getItem('typer.sfx.saved'));
+      if (Array.isArray(legacy)) current().effects = legacy;
+    } catch {}
+    state.effectsMigrated = true;
+  }
   const save = () => { current().presets = AppState.presets; localStorage.setItem(key, JSON.stringify(state)); window.CanvasStrip?.markProjectChanged(); };
   const titles = id => editorAsset('titles:' + id).then(list => list || []);
   async function renderTitles() {
@@ -43,11 +51,20 @@
     state.folders.forEach(folder => { const option = document.createElement('option'); option.value = folder.id; option.textContent = folder.name; select.append(option); });
     select.value = state.active;
     window.CanvasStrip.renderPresets();
+    window.CanvasStrip.syncEffects();
     renderTitles().catch(error => AppDialogs.alert(error.message));
   };
-  const selectFolder = id => { state.active = id; AppState.presets = current().presets; save(); refresh(); };
+  const selectFolder = id => { SoundFX.pending = null; state.active = id; AppState.presets = current().presets; save(); refresh(); };
   AppState.presets = current().presets;
-  window.StyleLibrary = { save, refresh, replacePresets(presets) {
+  window.StyleLibrary = { save, refresh,
+    get effects() { return current().effects || []; },
+    set effects(effects) {
+      const folder = current();
+      const previous = folder.effects;
+      folder.effects = effects;
+      try { save(); } catch (error) { folder.effects = previous; throw error; }
+    },
+    replacePresets(presets) {
     const folder = current();
     localStorage.setItem(key, JSON.stringify({
       ...state, folders: state.folders.map(entry => entry === folder ? { ...entry, presets } : entry)
@@ -96,9 +113,11 @@
       try {
         const folder = current();
         const used = new Set(folder.presets.map(p => p.font).filter(Boolean));
+        const effects = SoundFX.read('saved');
+        effects.forEach(p => { if (p.style.fontFamily) used.add(p.style.fontFamily); });
         const stored = await FontLibrary.list();
         const fonts = stored.filter(font => used.has(font.name)).map(font => ({ name: font.name, data: FontLibrary.encode(font.buffer) }));
-        const blob = new Blob([JSON.stringify({format:'typer-style-folder', version:2, name:folder.name, presets:folder.presets, titles:await titles(folder.id), fonts}, null, 2)], {type:'application/json'});
+        const blob = new Blob([JSON.stringify({format:'typer-style-folder', version:2, effects, name:folder.name, presets:folder.presets, titles:await titles(folder.id), fonts}, null, 2)], {type:'application/json'});
         const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `${folder.name.replace(/[\\/<>:"|?*]/g, '_')}.json`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (error) { await AppDialogs.alert(`Не вдалося експортувати теку: ${error.message}`); }
     });
@@ -107,12 +126,19 @@
       try {
         const data = JSON.parse(await file.text());
         if (data.format !== 'typer-style-folder' || ![1, 2].includes(data.version) || typeof data.name !== 'string' || !Array.isArray(data.presets) || !data.presets.every(p => p && typeof p === 'object' && typeof p.name === 'string')) throw new Error('Невірний формат теки стилів');
+        const effects = data.effects ?? [];
+        if (!Array.isArray(effects) || !effects.every(p => typeof p?.name === 'string' &&
+          p.style && typeof p.style === 'object' && !Array.isArray(p.style) && SoundFX.valid(p.stack)))
+          throw new Error('Невірний формат стилів ефектів');
         if (data.version === 2) {
           if (!Array.isArray(data.fonts) || !data.fonts.every(font => font && typeof font.name === 'string' && font.name.trim() && typeof font.data === 'string')) throw new Error('Невірний список шрифтів');
           const mapping = await FontLibrary.importFonts(data.fonts);
+          effects.forEach(({style}) => {
+            if (mapping.has(style.fontFamily)) style.fontFamily = mapping.get(style.fontFamily);
+          });
           data.presets.forEach(preset => { if (mapping.has(preset.font)) preset.font = mapping.get(preset.font); });
         }
-        const folder = { id: crypto.randomUUID(), name: data.name, presets: data.presets };
+        const folder = { id: crypto.randomUUID(), name: data.name, presets: data.presets, effects };
         if (data.titles) {
           if (!Array.isArray(data.titles) || !data.titles.every(t => typeof t?.name === 'string' && /^data:image\/png;base64,/i.test(t.data))) throw new Error('Невірний формат назви');
           await editorAsset('titles:'+folder.id,data.titles);

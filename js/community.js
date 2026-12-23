@@ -1,4 +1,3 @@
-import { readerLabel } from './editions.js';
 import { communityLogin, communitySession } from './cloud.js';
 
 function element(tag, text, className) {
@@ -90,7 +89,7 @@ export function mountFeed(root, topic) {
     const input = element('textarea');
     input.maxLength = poll ? 180 : 3000;
     input.rows = poll ? 1 : 3;
-    input.placeholder = poll ? 'Назва тайтлу й автор' : 'Напишіть коментар…';
+    input.placeholder = poll ? 'Назва тайтлу й автор' : 'Напиши коментар…';
     input.setAttribute('aria-label', input.placeholder);
     const context = element('p');
     const submit = button('', () => {
@@ -111,7 +110,7 @@ export function mountFeed(root, topic) {
         controls.className = 'chapter-reactions';
         controls.setAttribute('role', 'group');
         controls.setAttribute('aria-label', 'Реакції на розділ');
-        controls.append(element('h3', 'Як вам розділ?'));
+        controls.append(element('h3', 'Як тобі розділ?'));
         controls.hidden = true;
         root.before(controls);
     } else header.after(controls);
@@ -150,7 +149,7 @@ export function mountFeed(root, topic) {
         header.replaceChildren(element('h3', poll ? 'Що перекласти далі?' : 'Коментарі · ' + data.count));
         if (poll) {
             controls.replaceChildren();
-            controls.append(element('p', 'Голосуйте за цікаві пропозиції або додайте свій тайтл.'));
+            controls.append(element('p', 'Голосуй за цікаві пропозиції або додай свій тайтл.'));
         } else if (!title) {
             drawReactions(controls, data, act);
             controls.hidden = false;
@@ -158,7 +157,7 @@ export function mountFeed(root, topic) {
         if (score) {
             const stars = element('div', null, 'feed-stars');
             stars.setAttribute('role','group');
-            stars.setAttribute('aria-label','Ваша оцінка');
+            stars.setAttribute('aria-label','Твоя оцінка');
             for (let n = 1; n <= 5; n++) {
                 const star = button(n <= data.score ? '★' : '☆',
                     () => user ? load({ operation: 'rate', points: n }) : login(true), n === data.score);
@@ -166,8 +165,21 @@ export function mountFeed(root, topic) {
                 star.title = user ? 'Оцінити на ' + n + ' з 5' : 'Увійти через GitHub, щоб оцінити';
                 stars.append(star);
             }
-            score.replaceChildren(stars, element('strong', readerLabel(data)));
-            if (data.score) score.append(button('Зняти оцінку', () => act({ operation: 'rate', points: 0 })));
+            if (data.score) {
+                const clear = button('×', () => act({ operation: 'rate', points: 0 }));
+                clear.className = 'clear-score';
+                clear.title = 'Зняти оцінку';
+                clear.setAttribute('aria-label', clear.title);
+                stars.append(clear);
+            }
+            const average = score.closest('.title-info').querySelector('.title-ratings strong');
+            average.hidden = false;
+            average.textContent = data.ratings ? data.rating : '—';
+            if (data.ratings) average.append(element('small', '/5'));
+            average.title = data.ratings ? 'Середня оцінка читачів' : 'Без оцінок';
+            average.setAttribute('aria-label', average.title + ' ' + average.textContent);
+            average.prepend(element('span', 'Читачі'));
+            score.replaceChildren(stars);
         }
         if (!user) editor.replaceChildren(button('Увійти через GitHub', login));
         else if (!editor.contains(input)) editor.replaceChildren(context, input, actions);
@@ -237,9 +249,9 @@ export function mountFeed(root, topic) {
             draw(data, user);
             status.textContent = saved && !(chapter && !change?.post_id && ['like', 'react'].includes(change?.operation)) ? 'Збережено' : '';
         } catch (error) {
-            let text = saved ? 'Збережено. Оновіть список.' : 'Не вдалося завантажити дані спільноти.';
+            let text = saved ? 'Збережено. Онови список.' : 'Не вдалося завантажити дані спільноти.';
             if (error.code === '23505') text = 'Такий тайтл уже запропоновано.';
-            if (error.message === 'slow down') text = 'Забагато дописів. Спробуйте за хвилину.';
+            if (error.message === 'slow down') text = 'Забагато дописів. Спробуй за хвилину.';
             if (error.code === 'PGRST202') text = 'Розділ спільноти ще не підключено.';
             if (score && (!score.querySelector('.feed-stars') || change?.operation === 'rate')) {
                 score.replaceChildren(saved ? 'Збережено' : 'Оцінки недоступні', button('Оновити', () => load()));

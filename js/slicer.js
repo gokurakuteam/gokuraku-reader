@@ -2,6 +2,7 @@
    GOKURAKU TOOLS - SMART SLICER (СКЛЕЮВАЧ ТА НАРІЗУВАЧ) (slicer.js)
    ========================================================================== */
 
+import { desktopFiles, reorderFile } from './tools-common.js';
 import { formatBytes, yieldToMain, loadImage, canvasToBlob, extractZipEntries, openDownloadModal } from './tools-common.js';
 
 let selectedFiles = [];
@@ -18,6 +19,7 @@ export function initSlicer() {
     const optSmartMode = document.getElementById('slicer-opt-smart-mode');
 
     if (!dropzone) return;
+    desktopFiles(dropzone,handleFiles);
 
     dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -141,6 +143,7 @@ function updateFileListUI() {
                 </div>
                 <span class="file-size-badge">${formatBytes(file.size)}</span>
             `;
+            reorderFile(el,file,selectedFiles,updateFileListUI);
             fileList.appendChild(el);
         });
 

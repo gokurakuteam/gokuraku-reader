@@ -141,7 +141,7 @@
     border-radius: 9999px;
     background-color: var(--glow-color);
     border: 1px solid var(--accent-color);
-    transition: all 0.2s ease;
+    transition: color .2s, background-color .2s;
 }
 
 .reader-team-link:hover {
@@ -241,14 +241,40 @@
     color: var(--on-accent-color);
 }
 
-@media (max-width: 480px) {
-    .reader-nav .button:not(.home-btn) {
-        flex-direction: column;
-        font-size: .78rem;
-        letter-spacing: 0;
-        overflow-wrap: anywhere;
+@media (max-width: 768px), (pointer: coarse) and (max-height: 480px) {
+    .reader-page > .reader-nav {
+        position: sticky;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        z-index: 90;
+        max-width: 500px;
+        width: calc(100% - 20px);
+        margin-inline: auto;
+        padding: 5px;
+        border-radius: 32px;
+        background: var(--card-background);
+        box-shadow: 0 4px 18px rgb(0 0 0 / 18%);
+        transition: opacity .2s, translate .2s;
     }
-    .reader-nav .home-btn { align-self: center; }
+    .reader-header.hidden:not(.at-chapter-end) ~ .reader-nav:not(:focus-within) {
+        opacity: 0;
+        translate: 0 12px;
+        pointer-events: none;
+    }
+    .reader-nav .button {
+        min-height: 48px;
+        justify-content: center;
+        padding: 0 4px;
+        gap: 3px;
+        font-size: clamp(.75rem, 3.5vw, .9rem);
+        letter-spacing: 0;
+        white-space: nowrap;
+    }
+    .reader-nav .home-btn { flex-basis: 48px; }
+    .reader-nav .button .icon { width: 18px; height: 18px; flex: none; }
+    .reader-nav .home-btn .icon { width: 22px; height: 22px; }
+    @media (prefers-reduced-motion: reduce) {
+        .reader-page > .reader-nav { transition: none; }
+    }
 }
 
 .reader-nav .icon {
@@ -287,7 +313,8 @@
 }
 
 .settings-modal-content h2 {
-    font-size: 1.5rem;
+    font: var(--type-section);
+    letter-spacing: var(--tracking-section);
     margin-bottom: 2rem;
     text-align: center;
 }
@@ -346,7 +373,8 @@
 }
 
 .setting-group label {
-    font-weight: 500;
+    font: var(--type-label);
+    letter-spacing: normal;
     color: var(--text-light);
 }
 
@@ -380,7 +408,7 @@
     cursor: pointer;
     font-weight: 500;
     font-size: 0.9rem;
-    transition: all 0.3s var(--md-sys-motion-easing-emphasized);
+    transition: color .2s, background-color .2s, border-radius .24s;
     text-align: center;
     white-space: normal;
     line-height: 1.2;
@@ -757,7 +785,7 @@ html:has(#reader-settings-modal[open]) { overflow: hidden; }
 
 @media (max-width: 768px) {
     main:has(> .reader-page) { padding-inline: 0; }
-    .reader-page > :is(.reader-alert, .reader-team-info, .reader-nav, .comments-section) {
+    .reader-page > :is(.reader-alert, .reader-team-info, .comments-section) {
         width: auto;
         margin-inline: 1rem;
     }
@@ -908,6 +936,10 @@ main:has(> .is-novel) {
 }
 
 @media (min-width: 1100px) and (max-width: 1339px) {
+    .snowy .reader-page > .reader-header.is-top:first-child { background-image: none; }
+    .snowy .reader-page > .reader-header.is-top .reader-header-pill {
+        background: var(--card-background) url("../images/snow-cap.svg") center top / 180px 7px repeat-x;
+    }
     .reader-page > .reader-header.is-top:first-child {
         width: calc(100% - 6rem);
         max-width: 1440px;
@@ -933,6 +965,8 @@ main:has(> .is-novel) {
 }
 .reader-page.is-novel { background-color: var(--background-dark); }
 
+.reading-meter { display: none; }
+
 /* Keep controls in the gutter even at the maximum 1120px page width. */
 @media (min-width: 1340px) and (min-height: 480px) {
     .reader-page > .reader-header:first-child {
@@ -941,11 +975,11 @@ main:has(> .is-novel) {
         width: var(--rail);
         box-sizing: border-box;
         margin: 0;
-        padding: 6px;
+        padding: 12px 8px 8px;
         flex-direction: column;
-        gap: 4px;
+        gap: 6px;
         border: 1px solid var(--border-color);
-        border-radius: 28px;
+        border-radius: 22px;
         background: var(--card-background);
         box-shadow: 0 6px 24px rgb(0 0 0 / 10%);
         pointer-events: auto;
@@ -959,13 +993,15 @@ main:has(> .is-novel) {
         box-shadow: none;
         border-radius: 12px;
         height: auto;
-        min-height: 48px;
+        min-height: 44px;
         padding: 10px 4px;
         gap: 6px;
         font: 600 .82rem var(--site-font);
     }
     .reader-page .reader-header:first-child .reader-header-pill {
-        order: -1;
+        order: -2;
+        min-height: 0;
+        padding: 6px 2px 0;
         background: transparent;
     }
     .reader-header .chapter-title {
@@ -975,12 +1011,58 @@ main:has(> .is-novel) {
         font-size: .88rem;
         line-height: 1.4;
     }
-    .reader-header:first-child .back-button { background: var(--reader-tone); }
-    .reader-page .reader-header:first-child .settings-btn.reader-header-circle { border-radius: 12px 12px 22px 22px; }
-    .reader-page .reader-header:first-child .reader-header-circle:hover { border-radius: 28px; }
+    .reader-header .reading-meter {
+        order: -1;
+        display: grid;
+        width: calc(100% - 12px);
+        gap: 7px;
+        margin-bottom: 10px;
+        text-align: center;
+        color: var(--accent-color);
+        font: 700 .88rem var(--site-font);
+        font-variant-numeric: tabular-nums;
+    }
+    .reading-track {
+        height: 6px;
+        border-radius: 8px;
+        background: var(--reader-tone);
+    }
+    .reading-track::before {
+        content: '';
+        display: block;
+        width: var(--read, 0%);
+        height: 100%;
+        border-radius: inherit;
+        background: var(--accent-color);
+    }
+    .reader-page .reader-header:first-child :is(.back-button, .chapter-list-btn) {
+        background: var(--reader-tone);
+    }
+    .reader-page .reader-header:first-child :is(.back-button, .chapter-list-btn):hover {
+        background: color-mix(in srgb, var(--accent-color) 24%, var(--card-background));
+    }
+    .snowy .reader-page > .reader-header:first-child {
+        background: var(--card-background) url("../images/snow-cap.svg") center top / 180px 7px repeat-x;
+    }
+    .snowy .reader-page > .reader-header:first-child .reader-header-pill { background-image: none; }
+    .reader-page .reader-header:first-child .settings-btn.reader-header-circle { border-radius: 12px; }
+    .reader-page .reader-header:first-child .reader-header-circle:hover { border-radius: 12px; }
     .reader-header:first-child .reader-header-circle::after { content: none; }
 }
-@media (min-width: 1510px) and (min-height: 480px) {
+@media (min-width: 1536px) and (min-height: 480px) {
+    .reader-header .reading-meter { grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+    .reading-track { grid-area: 1 / 1; }
+    .reader-page .reader-header:first-child .reader-header-circle {
+        justify-content: flex-start;
+        padding-inline: 10px;
+        gap: 8px;
+    }
+    .reader-header:first-child .reader-header-circle.chapter-list-btn::after { content: 'Зміст'; }
     .reader-header:first-child .reader-header-circle.back-button::after { content: 'До розділів'; }
     .reader-header:first-child .reader-header-circle.settings-btn::after { content: 'Налаштування'; }
+}
+
+@media (max-width: 768px), (pointer: coarse) and (max-height: 480px) {
+    #manga-settings input[type="range"], .novel-options input { height: 44px; }
+    .reader-header { padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right)); }
 }

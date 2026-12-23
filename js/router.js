@@ -1,3 +1,5 @@
+import { recordGuestOpen } from './cloud.js';
+import {desktop,collection,previewCover,readerTools} from './reading.js';
 import { showEdition } from './editions.js';
 import { community, reportError, account } from './github.js';
 import { savedManga } from './offline.js';
@@ -48,6 +50,18 @@ let currentRouteId = 0;
 async function loadPage(page, params, routeId, skipAnimation = false, direction = null) {
     const main = document.querySelector('main');
     
+    // Keep an existing page visible during navigation. Reserve space on cold starts.
+    if (!main.firstElementChild || main.firstElementChild.matches('.route-placeholder')) {
+        const posters = page === 'catalog';
+        main.innerHTML = `
+            <div class="route-placeholder" data-page="${page}" role="status" aria-label="Завантаження">
+                <div class="skeleton-shimmer route-banner"></div>
+                <div class="${posters ? 'manga-grid' : 'route-rows'}">
+                    ${'<div class="skeleton-shimmer"></div>'.repeat(posters ? 10 : 5)}
+                </div>
+            </div>`;
+    }
+
     let content, localManga;
     try {
         content = await fetchPageContent(page);
@@ -62,7 +76,7 @@ async function loadPage(page, params, routeId, skipAnimation = false, direction 
     } catch (e) {
         console.error(e);
         if (routeId !== currentRouteId) return;
-        main.innerHTML = '<div class="empty-category-message" role="alert"><p>Не вдалося завантажити сторінку або каталог. Перевірте з’єднання та спробуйте ще раз.</p><button class="button button-primary" id="retry-loading">Спробувати ще раз</button></div>';
+        main.innerHTML = '<div class="empty-category-message" role="alert"><p>Не вдалося завантажити сторінку або каталог. Перевірте з’єднання та спробуй ще раз.</p><button class="button button-primary" id="retry-loading">Спробувати ще раз</button></div>';
         main.querySelector('#retry-loading').addEventListener('click', handleNavigation);
         return;
     }
@@ -149,6 +163,28 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
                     </li>
                 `;
             }).join('');
+            if(desktop.matches){
+                for(const row of updatesList.children){
+                    const title=row.querySelector('a');
+                    const manga=latestUpdates.find(m=>m.pageUrl===title.getAttribute('href'));
+                    if(!manga)continue;
+                    const actions=document.createElement('div');
+                    actions.className='reading-tools update-actions';
+                    actions.innerHTML='<button title="Закладки" aria-label="Закладки"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><a title="Інформація про тайтл" aria-label="Інформація про тайтл"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg></a>';
+                    actions.querySelector('button').onclick=()=>showBookmarkModal(manga.id,()=>{});
+                    actions.querySelector('a').href=manga.pageUrl;
+                    const last=getHistory().find(h=>h.mangaId===manga.id && h.opened!==false);
+                    if(last?.chapterNumber!=null){
+                        const resume=document.createElement('a');
+                        resume.title='Продовжити читання';
+                        resume.setAttribute('aria-label',resume.title);
+                        resume.innerHTML='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M7 5v14l11-7z"/></svg>';
+                        resume.href='#reader?mangaId='+manga.id+'&chapterId='+last.chapterNumber+'&entry='+last.chapterId;
+                        actions.append(resume);
+                    }
+                    row.append(actions);
+                }
+            }
         }
 
         // 4. Лідери оновлень тижня
@@ -218,13 +254,11 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
         // 6. Мобільний рядок пошуку на головній
         const mobileHomeSearch = main.querySelector('#mobile-home-search');
         if (mobileHomeSearch) {
-            mobileHomeSearch.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    const q = mobileHomeSearch.value.trim();
-                    if (q) {
-                        window.location.hash = `#catalog?search=${encodeURIComponent(q)}`;
-                    }
-                }
+            mobileHomeSearch.form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const q = mobileHomeSearch.value.trim();
+                if (q) window.location.hash = `#catalog?search=${encodeURIComponent(q)}`;
+                else mobileHomeSearch.focus();
             });
         }
 
@@ -236,7 +270,7 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
         const allManga = getAllManga();
         let genres = params ? params.get('genres') : null;
         let search = params ? params.get('search') : null;
-        initCatalog(allManga, genres ? genres.split(',') : [], search || '');
+        initCatalog(allManga, genres ? genres.split(',') : [], search || '', params);
     } else if (page === 'title') {
         const mangaId = params.get('id');
         let manga = getMangaById(mangaId);
@@ -258,6 +292,12 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
             let currentCoverUrl = getEffectiveCover(manga);
 
             const coverImgEl = main.querySelector('.title-cover img');
+            if(coverImgEl){
+                coverImgEl.tabIndex=0;
+                coverImgEl.title='Переглянути обкладинку';
+                coverImgEl.onclick=()=>previewCover(coverImgEl);
+                coverImgEl.onkeydown=e=>{if(e.key==='Enter')coverImgEl.click()};
+            }
             const bgImageDiv = main.querySelector('#background-image');
             const titleHeaderEl = main.querySelector('.title-header');
             
@@ -299,8 +339,8 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
                     ? m.teams.map(t => `<a href="${t.url}" target="_blank" rel="noopener noreferrer" class="meta-tag team-tag" title="Команда співпраці: ${t.name}"><i data-lucide="users" style="width: 14px; height: 14px; margin-right: 4px; vertical-align: middle;"></i>${t.name}</a>`).join('')
                     : '';
                 return `
-                    <span class="meta-tag">${m.type || ''}</span>
-                    <span class="meta-tag status-tag ${getStatusClass(m.status)}">${m.status || ''}</span>
+                    ${m.type ? `<a class="meta-tag" href="#catalog?type=${encodeURIComponent(m.type)}">${m.type}</a>` : ''}
+                    ${m.status ? `<a class="meta-tag status-tag ${getStatusClass(m.status)}" href="#catalog?status=${encodeURIComponent(m.status)}">${m.status}</a>` : ''}
                     ${teamsHtml}
                 `;
             };
@@ -331,7 +371,7 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
 
             // Очікуємо завершення польоту обкладинки, щоб важкий рендеринг розділів не спричиняв фризів
             await Promise.all([expansionPromise, detailsPromise.catch(() => {
-                if (routeId === currentRouteId) main.querySelector('.chapter-list')?.prepend('Нові розділи тимчасово недоступні. Оновіть сторінку.');
+                if (routeId === currentRouteId) main.querySelector('.chapter-list')?.prepend('Нові розділи тимчасово недоступні. Онови сторінку.');
             })]);
             if (routeId !== currentRouteId) return;
             manga = getMangaById(mangaId);
@@ -348,6 +388,33 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
             if (descP) {
                 descP.textContent = manga.description || '';
                 descP.style.display = '';
+                const preview = document.createElement('div');
+                preview.className = 'description-preview';
+                descP.before(preview);
+                preview.append(descP);
+                const toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.className = 'description-toggle';
+                preview.after(toggle);
+                let expanded = false;
+                const updatePreview = () => {
+                    const limit = parseFloat(getComputedStyle(descP).lineHeight) * 4;
+                    const height = descP.offsetHeight;
+                    toggle.hidden = height <= Math.ceil(limit);
+                    preview.classList.toggle('faded', !expanded && !toggle.hidden);
+                    preview.style.height = (expanded ? height : Math.min(height, Math.ceil(limit))) + 'px';
+                    toggle.setAttribute('aria-expanded', String(expanded));
+                    toggle.textContent = expanded ? 'Згорнути' : 'Читати далі';
+                };
+                updatePreview();
+                new ResizeObserver(updatePreview).observe(descP);
+                toggle.onclick = () => {
+                    expanded = !expanded;
+                    updatePreview();
+                    if (!expanded && preview.getBoundingClientRect().top < 0) {
+                        preview.scrollIntoView({ block: 'start', behavior: window.gokuMotion.matches ? 'instant' : 'smooth' });
+                    }
+                };
             }
             if (skeletonDesc) {
                 skeletonDesc.style.display = 'none';
@@ -359,8 +426,10 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
                 coversGrid.innerHTML = '';
                 const selectedMode = getSelectedCover(manga.id);
                 const autoCoverUrl = getAutoCover(manga);
+                const coverUrls = new Set();
 
                 const addCoverItem = (title, url, isAuto = false) => {
+                    coverUrls.add(url);
                     const item = document.createElement('div');
                     item.className = 'cover-item';
                     const isActive = isAuto ? (selectedMode === 'auto') : (selectedMode === url);
@@ -380,6 +449,12 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
                             setCover(url);
                         }
                     });
+                    const zoom=document.createElement('button');
+                    zoom.className='cover-zoom';
+                    zoom.textContent='⤢';
+                    zoom.title='Переглянути обкладинку';
+                    zoom.onclick=e=>{e.stopPropagation();previewCover(item.querySelector('img'))};
+                    item.append(zoom);
                     coversGrid.appendChild(item);
                 };
 
@@ -406,6 +481,8 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
                         }
                     });
                 }
+                const coversTab = main.querySelector('[data-tab="covers"]');
+                if (coversTab) coversTab.style.display = coverUrls.size > 1 ? '' : 'none';
             }
 
             // Кнопка читання та список розділів
@@ -427,7 +504,7 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
                     chapterListContainer.innerHTML = `
                         <div class="list-header"><h2>Розділи</h2></div>
                         <div class="empty-category-message" style="padding: 2rem; text-align: center;">
-                           <p>Розділів ще немає. Слідкуйте за оновленнями!</p>
+                           <p>Розділів ще немає. Стеж за оновленнями!</p>
                         </div>
                     `;
                 }
@@ -450,8 +527,9 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
         initBackup();
         account(main);
         const profile = main.querySelector('.profile-card');
-        import('./publisher.js').then(({ mountPublisher }) => mountPublisher(profile));
+        import('./publisher.js?v=43').then(({ mountPublisher }) => mountPublisher(profile));
         setupTabs((tab) => {
+            window.history.replaceState(window.history.state, '', '#cabinet?tab=' + tab);
             if (tab === 'history') {
                 renderCabinetHistory(main);
             }
@@ -505,7 +583,10 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
             window.scrollTo(0, 0);
 
             // Using numeric IDs for history tracking internally with chapter metadata
-            if (manga.id > 0) addChapterToHistory(manga.id, chapter.id, chapter.chapter, chapter.volume);
+            if (manga.id > 0) {
+                addChapterToHistory(manga.id, chapter.id, chapter.chapter, chapter.volume);
+                if (!localManga) recordGuestOpen(manga.id, chapter.id);
+            }
 
             main.querySelector('.back-button').href = localManga ? './offline.html' : `#title?id=${manga.slug || manga.id}`;
             main.querySelector('.chapter-title').textContent = `Том ${chapter.volume}, Розділ ${chapter.chapter}${chapter.title ? `: ${chapter.title}` : ''}`;
@@ -624,6 +705,7 @@ async function renderPage(main, page, params, routeId, skipAnimation, localManga
                 nextBtn.style.display = 'none';
             }
 
+            readerTools(readerContent,manga,chapter,chapterLink);
             main.querySelector('.home-btn').href = localManga ? './offline.html' : `#title?id=${manga.slug || manga.id}`;
 
             const appHeader = document.querySelector('app-header');
@@ -676,13 +758,15 @@ function setupCabinetBookmarks() {
 
     if (!bookmarksData.categories || bookmarksData.categories.length === 0) {
         // Якщо категорій взагалі немає, показуємо повідомлення
-        contentContainer.innerHTML = `<div class="empty-category-message"><p>У вас ще немає категорій. Створіть одну!</p></div>`;
+        contentContainer.innerHTML = `<div class="empty-category-message"><p>У тебе ще немає категорій. Створи одну!</p></div>`;
         return;
     }
 
     bookmarksData.categories.forEach((category, index) => {
         const tab = document.createElement('div');
         tab.className = 'category-tab';
+        tab.tabIndex=0;
+        tab.onkeydown=e=>{if(e.key==='Enter')tab.click()};
         tab.textContent = category.name;
         tab.dataset.category = category.name;
         tabsContainer.appendChild(tab);
@@ -698,6 +782,7 @@ function setupCabinetBookmarks() {
                 const manga = getMangaById(id);
                 if (!manga) return;
                 const card = document.createElement('manga-card');
+                card.dataset.id=id;
                 card.setAttribute('name', manga.title);
                 card.setAttribute('image', getEffectiveCover(manga));
                 card.setAttribute('url', manga.pageUrl);
@@ -725,11 +810,13 @@ function setupCabinetBookmarks() {
         }
     });
 
+    collection(contentContainer,setupCabinetBookmarks,showCustomConfirm);
     const parentTabsContainer = tabsContainer.parentNode;
     if (!parentTabsContainer.hasAttribute('data-tabs-listener')) {
         parentTabsContainer.addEventListener('click', e => {
             if (e.target.classList.contains('category-tab')) {
                 const categoryName = e.target.dataset.category;
+                if(desktop.matches) sessionStorage.setItem('savedCategory',categoryName);
                 parentTabsContainer.querySelectorAll('.category-tab').forEach(t => t.classList.remove('active'));
                 e.target.classList.add('active');
                 contentContainer.querySelectorAll('.category-content').forEach(c => c.classList.remove('active'));
@@ -740,8 +827,10 @@ function setupCabinetBookmarks() {
         parentTabsContainer.setAttribute('data-tabs-listener', 'true');
     }
 
+    if(desktop.matches) [...tabsContainer.children].find(tab=>tab.dataset.category===sessionStorage.getItem('savedCategory'))?.click();
     const manageBtn = document.querySelector('#manage-categories-btn');
     if (manageBtn && !manageBtn.hasAttribute('data-listener-added')) {
+        manageBtn.addEventListener('bookmarkschange',setupCabinetBookmarks);
         manageBtn.addEventListener('click', () => {
             showCategoryManagerModal(setupCabinetBookmarks);
         });
@@ -795,7 +884,10 @@ async function renderCabinetHistory(main) {
     }
 
     // 2. Асинхронно завантажуємо повні дані манґи для отримання всіх розділів
-    await Promise.all(titleEntries.map(e => fetchMangaDetails(e.mangaId)));
+    if (!historyContainer.childElementCount) {
+        historyContainer.innerHTML = '<div class="skeleton-shimmer history-placeholder" aria-hidden="true"></div>'.repeat(Math.min(titleEntries.length, 5));
+    }
+    await Promise.allSettled(titleEntries.map(e => fetchMangaDetails(e.mangaId)));
 
     // 3. Формування карток
     const cardsHtml = titleEntries.map(entry => {
@@ -827,7 +919,7 @@ async function renderCabinetHistory(main) {
                         </h3>
                         <a class="history-btn-resume" href="#reader?mangaId=${manga.slug || manga.id}&chapterId=${continueChapter}" title="Продовжити читання">${chapterLabel}</a>
                     </div>
-                    <span class="history-card-time">${timeAgo(entry.latestTimestamp)}</span>
+                    <span class="history-card-time update-time-pill">${timeAgo(entry.latestTimestamp)}</span>
                 </div>
                 <button class="history-btn-remove" data-manga-id="${manga.id}" title="Видалити тайтл з історії" aria-label="Видалити тайтл з історії">
                     <i data-lucide="trash-2"></i>
@@ -844,12 +936,13 @@ async function renderCabinetHistory(main) {
     }
 
     historyContainer.innerHTML = cardsHtml;
+    collection(historyContainer);
     enableListSwipes(historyContainer, { history: true });
     if (emptyHistoryMsg) emptyHistoryMsg.style.display = 'none';
     if (clearBtn) {
         clearBtn.style.display = 'inline-flex';
         clearBtn.onclick = async () => {
-            const confirmed = await showCustomConfirm('Ви впевнені, що хочете очистити всю історію читання?', { destructive: true });
+            const confirmed = await showCustomConfirm('Точно хочеш очистити всю історію читання?', { destructive: true });
             if (confirmed) {
                 clearAllHistory();
                 await renderCabinetHistory(main);
@@ -872,7 +965,7 @@ async function renderCabinetHistory(main) {
                 const height = card.offsetHeight;
                 const gap = getComputedStyle(historyContainer).rowGap;
                 card.classList.add('removing');
-                const frames = mobile ? [
+                const frames = window.gokuMotion.light ? [{ opacity: 1 }, { opacity: 0 }] : mobile ? [
                     { height: height + 'px', opacity: 1 },
                     { height: height + 'px', opacity: 0, offset: 0.55 },
                     { height: '0px', marginBottom: '-' + gap, opacity: 0 }
@@ -881,7 +974,7 @@ async function renderCabinetHistory(main) {
                     { opacity: 0, transform: 'translateX(40px)' }
                 ];
                 await card.animate(frames, {
-                    duration: mobile ? 340 : 250, easing: 'ease-out', fill: 'forwards'
+                    duration: window.gokuMotion.light ? 160 : mobile ? 340 : 250, easing: 'ease-out', fill: 'forwards'
                 }).finished.catch(() => {});
             }
             removeAllChaptersFromHistory(mangaId);

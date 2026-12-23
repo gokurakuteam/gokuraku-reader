@@ -49,7 +49,7 @@ function render() {
         const remove = row.querySelector('button');
         remove.setAttribute('aria-label', 'Видалити ' + label);
         remove.onclick = () => {
-            selected = entry;
+            selected = { entry, row };
             dialog.querySelector('p').textContent = label;
             dialog.returnValue = '';
             dialog.showModal();
@@ -60,7 +60,7 @@ function render() {
     count.textContent = query ? 'Знайдено розділів · ' + matches : 'На пристрої · ' + entries.length + ' розд.';
     document.querySelector('#empty').hidden = !!entries.length;
     document.querySelector('#search').hidden = !entries.length;
-    if (entries.length && !matches) shelf.textContent = 'Нічого не знайдено. Спробуйте іншу назву або номер.';
+    if (entries.length && !matches) shelf.textContent = 'Нічого не знайдено. Спробуй іншу назву або номер.';
     window.lucide?.createIcons();
 }
 
@@ -68,7 +68,9 @@ async function refresh() {
     try {
         entries = (await library('getAllKeys')).sort((a,b) => collator.compare(a[0], b[0]));
         if (!entries.length) search.value = '';
+        const firstLoad = !shelf.childElementCount;
         render();
+        if (firstLoad && entries.length) window.gokuMotion.reveal(shelf);
         updateSpace();
         error.hidden = true;
     } catch {
@@ -80,7 +82,16 @@ async function refresh() {
 dialog.onclose = async () => {
     if (dialog.returnValue !== 'delete') return;
     try {
-        await library('delete', selected);
+        const { entry, row } = selected;
+        await library('delete', entry);
+        if (row.isConnected && !window.gokuMotion.matches && row.animate) {
+            const frames = window.gokuMotion.light ? [{ opacity: 1 }, { opacity: 0 }] : [
+                { opacity: 1, height: row.offsetHeight + 'px' },
+                { opacity: 0, height: '0px', paddingBlock: '0px' }
+            ];
+            row.style.overflow = 'hidden';
+            await row.animate(frames, { duration: 180, fill: 'forwards' }).finished.catch(() => {});
+        }
         await refresh();
     } catch {
         error.hidden = false;
@@ -116,7 +127,7 @@ picker.onchange = async () => {
         search.value = '';
         await refresh();
     } catch {
-        feedback.textContent = 'Не вдалося завантажити модуль імпорту. Оновіть сторінку.';
+        feedback.textContent = 'Не вдалося завантажити модуль імпорту. Онови сторінку.';
     } finally {
         add.disabled = false;
     }

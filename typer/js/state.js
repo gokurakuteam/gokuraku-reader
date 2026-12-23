@@ -24,13 +24,6 @@ window.AppState = {
   undoStack: [],
   redoStack: [],
 
-  recents: JSON.parse(localStorage.getItem('typer_recents') || 'null') || [
-    { type: 'solid', fill: '#000000', stroke: '#ffffff', strokeWidth: 0 },
-    { type: 'solid', fill: '#ffffff', stroke: '#000000', strokeWidth: 6 },
-    { type: 'gradient', fill: '#ff0055', useGradient: true, grad2: '#ffcc00', stroke: '#000000', strokeWidth: 6 },
-    { type: 'glow', fill: '#ffffff', stroke: '#000000', strokeWidth: 2, glowColor: '#00e5ff', glowBlur: 15 }
-  ],
-
   presets: JSON.parse(localStorage.getItem('typer_presets') || 'null') || [
     { name: '1. Основний бабл', autoType: 'bubble', font: 'Arial', size: 42, fill: '#000000', useGrad: false, grad2: '#ffffff', strokeWidth: 0, strokeColor: '#ffffff', glowBlur: 0, glowColor: '#00e5ff', bold: false, italic: false },
     { name: '2. Панелька / Рамка', autoType: 'panel', font: 'Arial', size: 38, fill: '#ffffff', useGrad: false, grad2: '#ffffff', strokeWidth: 6, strokeColor: '#000000', glowBlur: 0, glowColor: '#00e5ff', bold: true, italic: false },
@@ -42,9 +35,8 @@ window.AppState = {
     insertNext: { code: 'KeyK', shift: true, ctrl: false, label: 'Shift+K', title: 'Вставити фразу у бабл і перейти далі' },
     toolPointer: { code: 'KeyV', shift: false, ctrl: false, label: 'V', title: 'Інструмент Вказівник' },
     toolBubble: { code: 'KeyD', shift: false, ctrl: false, label: 'D', title: 'Інструмент Малювання бабла' },
-    toolText: { code: 'KeyT', shift: false, ctrl: false, label: 'T', title: 'Інструмент Текст без бабла' },
+    toolText: { code: 'KeyT', shift: false, ctrl: false, label: 'T', title: 'Інструмент Звук' },
     toolEyedropper: { code: 'KeyI', shift: false, ctrl: false, label: 'I', title: 'Інструмент Піпетка' },
-    toolEraser: { code: 'KeyE', shift: false, ctrl: false, label: 'E', title: 'Інструмент Ластик' },
     peekOrig: { code: 'KeyQ', shift: false, ctrl: false, label: 'Q', title: 'Показати оригінал (затиснути або клік)' }
   },
 
@@ -148,9 +140,10 @@ window.AppState = {
     destination.push(this.snapshot(includesTranslation));
     if (includesTranslation) {
       this.activeTransIndex = snapshot.activeTransIndex;
-      window.CanvasStrip?.updateTranslationSelection?.();
+      if(this.activeTool==='text' && SoundShape.draft?.source) SoundShape.draft.source=null;
     }
     this.restoreItemsFromSnapshot(snapshot.items);
+    window.CanvasStrip?.updateTranslationSelection?.(includesTranslation);
     window.CanvasStrip?.markProjectChanged?.();
   },
 
@@ -169,27 +162,6 @@ window.AppState = {
     }
     window.CanvasStrip?.syncUIFromSelection();
     window.CanvasStrip?.requestRender();
-  },
-
-  addRecentStyle(style) {
-    const entry = {
-      type: style.useGradient ? 'gradient' : (style.glowBlur > 0 ? 'glow' : 'solid'),
-      fill: style.fillColor,
-      useGradient: !!style.useGradient,
-      gradientAngle: style.gradientAngle ?? 90,
-      grad2: style.gradColor2 || '#ffffff',
-      stroke: style.strokeColor || '#ffffff',
-      strokeWidth: style.strokeWidth || 0,
-      glowColor: style.glowColor || '#00e5ff',
-      textBlur: style.textBlur || 0,
-      glowBlur: style.glowBlur || 0
-    };
-    const key = JSON.stringify(entry);
-    this.recents = this.recents.filter(r => JSON.stringify(r) !== key);
-    this.recents.unshift(entry);
-    if (this.recents.length > 10) this.recents.pop();
-    localStorage.setItem('typer_recents', JSON.stringify(this.recents));
-    window.CanvasStrip?.renderRecentSwatches();
   },
 
   autoFitItemText(item) {
@@ -282,11 +254,17 @@ window.AppState = {
     this.activeTransIndex = this.findNextInsertableIndex(-1);
   },
 
+  placedSounds() {
+    return new Set(this.items.filter(item=>item.soundSource).map(item=>item.soundSource));
+  },
+
   findNextInsertableIndex(fromIndex) {
+    const placed=this.placedSounds();
     for (let i = fromIndex + 1; i < this.translations.length; i++) {
       const item = this.translations[i];
-      if (this.isInsertableTranslation(item)) return i;
+      if (this.isInsertableTranslation(item) && !placed.has(item.soundKey)) return i;
     }
     return -1;
   }
 };
+delete AppState.hotkeys.toolEraser;

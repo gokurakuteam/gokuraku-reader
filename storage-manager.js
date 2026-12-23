@@ -84,11 +84,13 @@ export function addBookmark(mangaId, categoryName) {
     const targetCategory = bookmarks.categories.find(cat => cat.name === categoryName);
     if (targetCategory && !targetCategory.mangaIds.includes(mangaId)) {
         targetCategory.mangaIds.push(mangaId);
+        (bookmarks.addedAt ??= {})[mangaId] ??= Date.now();
     }
     saveBookmarks(bookmarks);
 }
 
 export function removeBookmark(mangaId) {
+    delete getBookmarks().addedAt?.[mangaId];
     let bookmarks = getBookmarks();
     bookmarks.categories.forEach(cat => {
         cat.mangaIds = cat.mangaIds.filter(id => id !== mangaId);
@@ -144,12 +146,14 @@ export function getHistory() {
     return cachedHistory;
 }
 
-export function addChapterToHistory(mangaId, chapterId, chapterNumber = null, volumeNumber = null) {
+export function addChapterToHistory(mangaId, chapterId, chapterNumber = null, volumeNumber = null, opened = true) {
     let history = getHistory();
+    const firstAdded = history.find(item=>item.mangaId===mangaId && item.firstAdded)?.firstAdded
+        || history.filter(item=>item.mangaId===mangaId).at(-1)?.timestamp || new Date().toISOString();
     const wasRead = history.some(item => item.mangaId === mangaId && item.chapterId === chapterId);
     
     history = history.filter(item => !(item.mangaId === mangaId && item.chapterId === chapterId));
-    const historyEntry = { mangaId, chapterId, timestamp: new Date().toISOString() };
+    const historyEntry = { mangaId, chapterId, opened, firstAdded, timestamp: new Date().toISOString() };
     if (chapterNumber !== null && chapterNumber !== undefined) {
         historyEntry.chapterNumber = chapterNumber;
     }
@@ -180,6 +184,7 @@ export function addAllChaptersToHistory(mangaId) {
         }
     });
 
+    const previous = history.filter(item=>item.mangaId===mangaId);
     history = history.filter(item => item.mangaId !== mangaId);
     const now = new Date().toISOString();
     const chaptersToAdd = manga.chapters.map(ch => ({
@@ -187,6 +192,9 @@ export function addAllChaptersToHistory(mangaId) {
         chapterId: ch.id,
         chapterNumber: ch.chapter,
         volumeNumber: ch.volume,
+        opened: false,
+        lastOpened: previous.find(h=>h.opened!==false)?.chapterId ?? previous[0]?.lastOpened,
+        firstAdded: previous[0]?.firstAdded || previous.at(-1)?.timestamp || now,
         timestamp: now
     }));
     // Keep the furthest chapters when the history limit applies.
@@ -386,3 +394,11 @@ export function getEffectiveCover(manga) {
     }
     return getAutoCover(manga);
 }
+function invalidateLibraryCache() {
+    cachedBookmarks = null;
+    cachedHistory = null;
+}
+window.addEventListener('reader-synced', invalidateLibraryCache);
+window.addEventListener('storage', event => {
+    if ([BOOKMARKS_KEY, HISTORY_KEY, null].includes(event.key)) invalidateLibraryCache();
+});

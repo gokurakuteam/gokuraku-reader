@@ -1,3 +1,4 @@
+import {chapterTools,desktop} from './reading.js';
 import { saveChapter } from './offline.js';
 import { getHistory, isChapterRead, removeChapterFromHistory, addChapterToHistory, addAllChaptersToHistory, removeAllChaptersFromHistory, getBookmarks, getMangaCategory, addBookmark, removeBookmark } from '../storage-manager.js';
 import { downloadChapterAsPdf } from './pdf-generator.js';
@@ -14,6 +15,32 @@ function menuHeader(icon, title) {
     </div>`;
 }
 
+function prepareOverlay(overlay) {
+    if (!desktop.matches) return;
+    const origin=document.activeElement;
+    const observer=new MutationObserver(()=>{
+        if(overlay.isConnected)return;
+        observer.disconnect();
+        if(origin?.isConnected)origin.focus({preventScroll:true});
+    });
+    observer.observe(document.body,{childList:true});
+    if(!overlay.matches('.custom-dialog-overlay'))return;
+    overlay.firstElementChild.setAttribute('role','dialog');
+    overlay.firstElementChild.setAttribute('aria-modal','true');
+    const cancel=overlay.querySelector('#dialog-cancel')||overlay.querySelector('#dialog-ok');
+    overlay.onkeydown=e=>{
+        if(e.key==='Escape')cancel.click();
+        if(e.key!=='Tab')return;
+        const controls=overlay.querySelectorAll('input,button');
+        const first=controls[0],last=controls[controls.length-1];
+        if(e.target===(e.shiftKey?first:last)){
+            e.preventDefault();
+            (e.shiftKey?last:first).focus();
+        }
+    };
+    cancel.focus();
+}
+
 function mountMenu(overlay, categories = []) {
     const panel = overlay.firstElementChild;
     panel.classList.add('library-menu');
@@ -26,9 +53,9 @@ function mountMenu(overlay, categories = []) {
         row.querySelector('strong').textContent = name;
         row.querySelector('.library-dot').style.backgroundColor = color;
     });
-    panel.querySelector('[data-close]').onclick = () => overlay.remove();
+    panel.querySelector('[data-close]').onclick = () => window.gokuMotion.dismissOverlay(overlay);
     overlay.addEventListener('keydown', e => {
-        if (e.key === 'Escape') overlay.remove();
+        if (e.key === 'Escape') window.gokuMotion.dismissOverlay(overlay);
         if (e.key !== 'Tab') return;
         const controls = [...panel.querySelectorAll('button:enabled,input:enabled')].filter(el => el.getClientRects().length);
         const first = controls[0], last = controls.at(-1);
@@ -38,6 +65,7 @@ function mountMenu(overlay, categories = []) {
         }
     });
     document.body.appendChild(overlay);
+    prepareOverlay(overlay);
     window.lucide?.createIcons({ root: overlay });
     panel.querySelector('[data-close]').focus();
 }
@@ -163,7 +191,7 @@ export function showBookmarkModal(mangaId, onUpdateCallback) {
                         <span class="library-dot"></span><strong></strong>
                         <i data-lucide="${category.name === currentCategory?.name ? 'check' : 'chevron-right'}"></i>
                     </button>
-                `).join('') || '<p>Створіть категорію в кабінеті.</p>'}
+                `).join('') || '<p>Створи категорію в кабінеті.</p>'}
             </div>
             ${currentCategory ? '<button class="remove-bookmark-btn">Видалити із закладок</button>' : ''}
         </div>
@@ -172,7 +200,7 @@ export function showBookmarkModal(mangaId, onUpdateCallback) {
 
     overlay.addEventListener('click', (e) => {
         if (e.target === overlay) {
-            overlay.remove();
+            window.gokuMotion.dismissOverlay(overlay);
         }
     });
 
@@ -183,14 +211,16 @@ export function showBookmarkModal(mangaId, onUpdateCallback) {
         if (target.classList.contains('library-category')) {
             const categoryName = target.dataset.categoryName;
             addBookmark(mangaId, categoryName);
-            overlay.remove();
+            window.gokuMotion.dismissOverlay(overlay);
             onUpdateCallback();
+            window.gokuMotion.reveal(document.querySelector('#bookmark-btn'));
         }
         
         if (target.classList.contains('remove-bookmark-btn')) {
             removeBookmark(mangaId);
-            overlay.remove();
+            window.gokuMotion.dismissOverlay(overlay);
             onUpdateCallback();
+            window.gokuMotion.reveal(document.querySelector('#bookmark-btn'));
         }
     });
 }
@@ -242,6 +272,7 @@ export function timeAgo(date) {
     return "Щойно";
 }
 
+
 export function renderChapterList(manga, sortOrder) {
     const chapterList = document.querySelector('.chapter-list ul');
     if (!chapterList || !manga.chapters || manga.chapters.length === 0) return;
@@ -284,6 +315,7 @@ export function renderChapterList(manga, sortOrder) {
                         ${teamsHtml}
                     </div>
                     <span class="chapter-date">${displayDate}</span>
+                    <button class="chapter-more" aria-label="Дії з розділом ${ch.chapter}" aria-haspopup="dialog"></button>
                 </div>
                 <span class="chapter-meta">
                     <button class="icon-button copy-chapter-btn" title="Скопіювати посилання" data-chapter-url="${absoluteUrl}">
@@ -297,6 +329,7 @@ export function renderChapterList(manga, sortOrder) {
         `;
     }).join('');
 
+    chapterTools(chapterList,manga,sortedChapters);
     if (window.lucide) {
         lucide.createIcons({ root: chapterList });
     }
@@ -376,7 +409,7 @@ function showSwipeMenu(row, history) {
     menu.onclick = e => {
         if (e.target === menu) menu.close();
     };
-    menu.onclose = () => menu.remove();
+    menu.onclose = () => window.gokuMotion.removeClosedDialog(menu);
     row.closest('.chapter-list, .history-list').append(menu);
     menu.showModal();
 }
@@ -482,6 +515,7 @@ export function enableListSwipes(list, { history = false } = {}) {
         if (!mobile.matches || !e.target.matches(':focus-visible')) return;
         closeMenu();
         const button = e.target.closest('button');
+        if (button?.matches('.chapter-more')) return;
         if (button?.closest(rowSelector)) button.closest(rowSelector).dataset.reveal = button.matches(primary) ? reveal : 'actions';
     });
     list.addEventListener('keydown', e => {
@@ -498,6 +532,10 @@ export function handleChapterListClicks(manga, onReadChange) {
         enableListSwipes(chapterListUl);
         chapterListUl.addEventListener('click', (e) => {
             const target = e.target;
+            if (target.closest('.chapter-more')) {
+                showSwipeMenu(target.closest('li'), false);
+                return;
+            }
             const eyeIcon = target.closest('.eye-icon');
             const downloadBtn = target.closest('.download-chapter-btn');
 
@@ -514,11 +552,12 @@ export function handleChapterListClicks(manga, onReadChange) {
                     chapterItem.classList.remove('read-chapter');
                 } else {
                     const targetChapter = manga?.chapters?.find(c => c.id === chapterId);
-                    addChapterToHistory(mangaId, chapterId, targetChapter?.chapter, targetChapter?.volume);
+                    addChapterToHistory(mangaId, chapterId, targetChapter?.chapter, targetChapter?.volume, false);
                     eyeIcon.classList.add('read');
                     chapterItem.classList.add('read-chapter');
                 }
                 eyeIcon.setAttribute('aria-pressed', eyeIcon.classList.contains('read'));
+                window.gokuMotion.reveal(eyeIcon);
                 chapterItem.removeAttribute('data-reveal');
                 updateReadButton(manga);
                 onReadChange?.();
@@ -696,7 +735,7 @@ function showBatchDownloadModal(manga, single) {
     const qualitySelectionView = overlay.querySelector('#quality-selection-view');
 
     overlay.addEventListener('click', e => {
-        if (e.target === overlay) overlay.remove();
+        if (e.target === overlay) window.gokuMotion.dismissOverlay(overlay);
     });
 
     batchSelectionView.addEventListener('click', e => {
@@ -716,7 +755,7 @@ function showBatchDownloadModal(manga, single) {
 
         if (chaptersToDownload.length === 0) {
             alert('Немає розділів для завантаження за цим критерієм.');
-            overlay.remove();
+            window.gokuMotion.dismissOverlay(overlay);
             return;
         }
 
@@ -736,7 +775,7 @@ function showBatchDownloadModal(manga, single) {
     }
     qualitySelectionView.addEventListener('click', e => {
         if (e.target.closest('[data-back]')) {
-            if (single) return overlay.remove();
+            if (single) return window.gokuMotion.dismissOverlay(overlay);
             qualitySelectionView.classList.add('hidden');
             batchSelectionView.classList.remove('hidden');
             return;
@@ -745,7 +784,7 @@ function showBatchDownloadModal(manga, single) {
         if (!qualityOption) return;
         const quality = qualityOption.dataset.quality;
 
-        overlay.remove();
+        window.gokuMotion.dismissOverlay(overlay);
         
         startBatchDownload(manga.id, chaptersToDownload, quality);
     });
@@ -765,7 +804,8 @@ export function showCustomAlert(message) {
             </div>
         `;
         document.body.appendChild(overlay);
-        const close = () => { overlay.remove(); resolve(); };
+    prepareOverlay(overlay);
+        const close = () => { window.gokuMotion.dismissOverlay(overlay); resolve(); };
         overlay.querySelector('#dialog-ok').addEventListener('click', close);
     });
 }
@@ -789,8 +829,9 @@ export function showCustomConfirm(message, { destructive = false } = {}) {
             confirm.textContent = 'Видалити';
         }
         document.body.appendChild(overlay);
-        overlay.querySelector('#dialog-cancel').addEventListener('click', () => { overlay.remove(); resolve(false); });
-        overlay.querySelector('#dialog-ok').addEventListener('click', () => { overlay.remove(); resolve(true); });
+    prepareOverlay(overlay);
+        overlay.querySelector('#dialog-cancel').addEventListener('click', () => { window.gokuMotion.dismissOverlay(overlay); resolve(false); });
+        overlay.querySelector('#dialog-ok').addEventListener('click', () => { window.gokuMotion.dismissOverlay(overlay); resolve(true); });
     });
 }
 
@@ -809,11 +850,12 @@ export function showCustomPrompt(message, defaultValue = '') {
             </div>
         `;
         document.body.appendChild(overlay);
+    prepareOverlay(overlay);
         const input = overlay.querySelector('#dialog-input');
         input.focus();
         
-        overlay.querySelector('#dialog-cancel').addEventListener('click', () => { overlay.remove(); resolve(null); });
-        overlay.querySelector('#dialog-ok').addEventListener('click', () => { overlay.remove(); resolve(input.value); });
+        overlay.querySelector('#dialog-cancel').addEventListener('click', () => { window.gokuMotion.dismissOverlay(overlay); resolve(null); });
+        overlay.querySelector('#dialog-ok').addEventListener('click', () => { window.gokuMotion.dismissOverlay(overlay); resolve(input.value); });
     });
 }
 
@@ -841,8 +883,12 @@ export function showCategoryManagerModal(onUpdateCallback) {
                     ${palette.map(color => `<button type="button" data-color="${color}" style="--swatch:${color}" aria-label="Колір ${color}"></button>`).join('')}
                 </div>
                 <div class="library-custom">
-                    <label><input type="color" value="${palette[0]}">Свій колір</label>
+                    <button type="button" aria-expanded="false">Свій колір<i data-lucide="chevron-down"></i></button>
                     <input type="text" aria-label="HEX-код кольору" required pattern="#?[a-fA-F0-9]{6}" value="${palette[0]}" maxlength="7">
+                </div>
+                <div class="library-picker" hidden>
+                    <div class="library-spectrum" tabindex="0" role="group" aria-label="Насиченість і яскравість. Змінюй стрілками"></div>
+                    <input type="range" min="0" max="360" aria-label="Відтінок">
                 </div>
             </form>
             <ul class="library-stack">${bookmarks.categories.map(() => `
@@ -857,24 +903,91 @@ export function showCategoryManagerModal(onUpdateCallback) {
     mountMenu(overlay, bookmarks.categories);
     const list = overlay.querySelector('ul');
     const form = overlay.querySelector('form');
-    const [nameInput, colorInput, hex] = form.querySelectorAll('input');
+    const [nameInput, hex, hue] = form.querySelectorAll('input');
+    const toggle = form.querySelector('.library-custom button');
+    const picker = form.querySelector('.library-picker');
+    const spectrum = picker.querySelector('.library-spectrum');
     const submit = form.querySelector('[type=submit]');
     const cancel = form.querySelector('[type=reset]');
     let editing = null;
+    let selectedColor, saturation, brightness;
+    hue.value = 0;
+
+    toggle.onclick = () => {
+        picker.hidden = !picker.hidden;
+        toggle.setAttribute('aria-expanded', String(!picker.hidden));
+        if (!picker.hidden) picker.scrollIntoView({ block: 'nearest' });
+    };
+
+    function displayColor(value, sync = true) {
+        selectedColor = value.toLowerCase();
+        if (sync) hex.value = selectedColor.toUpperCase();
+        toggle.style.setProperty('--swatch', selectedColor);
+        spectrum.style.backgroundColor = `hsl(${hue.value} 100% 50%)`;
+        spectrum.style.setProperty('--x', saturation * 100 + '%');
+        spectrum.style.setProperty('--y', (1 - brightness) * 100 + '%');
+        form.querySelectorAll('[data-color]').forEach(btn =>
+            btn.setAttribute('aria-pressed', btn.dataset.color === selectedColor));
+    }
 
     function selectColor(value, sync = true) {
-        colorInput.value = value;
-        if (sync) hex.value = colorInput.value.toUpperCase();
-        form.querySelectorAll('[data-color]').forEach(btn =>
-            btn.setAttribute('aria-pressed', btn.dataset.color === colorInput.value));
+        if (!/^#[a-f0-9]{6}$/i.test(value)) value = palette[0];
+        const [r, g, b] = value.slice(1).match(/../g).map(channel => parseInt(channel, 16));
+        const max = Math.max(r, g, b);
+        const delta = max - Math.min(r, g, b);
+        brightness = max / 255;
+        saturation = max ? delta / max : 0;
+        if (delta) {
+            const sector = max === r ? (g - b) / delta :
+                max === g ? 2 + (b - r) / delta : 4 + (r - g) / delta;
+            hue.value = Math.round((sector * 60 + 360) % 360);
+        }
+        displayColor(value, sync);
     }
+
+    function updateFromPicker() {
+        const channels = [5, 3, 1].map(offset => {
+            const k = (offset + hue.valueAsNumber / 60) % 6;
+            const intensity = brightness * (1 - saturation * Math.max(0, Math.min(k, 4 - k, 1)));
+            return Math.round(intensity * 255).toString(16).padStart(2, '0');
+        });
+        displayColor('#' + channels.join(''));
+    }
+
+    const clamp = n => Math.max(0, Math.min(1, n));
+    function pickPoint(event) {
+        const rect = spectrum.getBoundingClientRect();
+        saturation = clamp((event.clientX - rect.left) / rect.width);
+        brightness = clamp(1 - (event.clientY - rect.top) / rect.height);
+        updateFromPicker();
+    }
+    spectrum.onpointerdown = event => {
+        spectrum.setPointerCapture(event.pointerId);
+        pickPoint(event);
+    };
+    spectrum.onpointermove = event => {
+        if (spectrum.hasPointerCapture(event.pointerId)) pickPoint(event);
+    };
+    spectrum.onkeydown = event => {
+        const step = event.shiftKey ? 0.1 : 0.01;
+        switch (event.key) {
+            case 'ArrowLeft': saturation = clamp(saturation - step); break;
+            case 'ArrowRight': saturation = clamp(saturation + step); break;
+            case 'ArrowUp': brightness = clamp(brightness + step); break;
+            case 'ArrowDown': brightness = clamp(brightness - step); break;
+            default: return;
+        }
+        event.preventDefault();
+        updateFromPicker();
+    };
+    hue.oninput = updateFromPicker;
     form.querySelectorAll('[data-color]').forEach(btn => btn.onclick = () => selectColor(btn.dataset.color));
-    colorInput.oninput = () => selectColor(colorInput.value);
     hex.oninput = () => {
         if (hex.validity.valid) selectColor('#' + hex.value.replace('#', ''), false);
     };
     nameInput.oninput = () => nameInput.setCustomValidity('');
     function edit(category) {
+        delete form.dataset.dirty;
         editing = category;
         nameInput.value = category?.name ?? '';
         nameInput.setCustomValidity('');
@@ -887,22 +1000,35 @@ export function showCategoryManagerModal(onUpdateCallback) {
         nameInput.focus();
     }
     selectColor(palette[0]);
+    if(desktop.matches){
+        overlay.addEventListener('input',()=>form.dataset.dirty='true');
+        form.addEventListener('click',e=>{if(e.target.closest('[data-color]'))form.dataset.dirty='true'});
+        for(const type of ['click','keydown']){
+            overlay.addEventListener(type,e=>{
+                const closing=type==='keydown'?e.key==='Escape':e.target===overlay||e.target.closest('[data-close]');
+                if(closing && form.dataset.dirty && !window.confirm('Закрити без збереження змін?')){
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                }
+            },true);
+        }
+    }
     form.onreset = e => { e.preventDefault(); edit(null); };
     overlay.addEventListener('click', e => {
-        if (e.target === overlay) overlay.remove();
+        if (e.target === overlay) window.gokuMotion.dismissOverlay(overlay);
     });
     form.onsubmit = e => {
         e.preventDefault();
         const name = nameInput.value.trim();
         if (!name || bookmarks.categories.some(c => c !== editing && c.name === name)) {
-            nameInput.setCustomValidity(name ? 'Така категорія вже існує' : 'Введіть назву');
+            nameInput.setCustomValidity(name ? 'Така категорія вже існує' : 'Введи назву');
             nameInput.reportValidity();
             return;
         }
-        if (editing) updateCategory(editing.name, name, colorInput.value);
-        else addCategory(name, colorInput.value);
+        if (editing) updateCategory(editing.name, name, selectedColor);
+        else addCategory(name, selectedColor);
         onUpdateCallback();
-        overlay.remove();
+        window.gokuMotion.dismissOverlay(overlay);
     };
 
     list.addEventListener('click', async e => {
@@ -916,16 +1042,16 @@ export function showCategoryManagerModal(onUpdateCallback) {
             
             let shouldDelete = false;
             if (bookmarks.categories.find(c => c.name === nameToDelete).mangaIds.length > 0) {
-                 shouldDelete = await showCustomConfirm(`Категорія "${nameToDelete}" не порожня. Ви впевнені, що хочете її видалити? Всі закладки з неї буде втрачено.`);
+                 shouldDelete = await showCustomConfirm(`Категорія "${nameToDelete}" не порожня. Точно хочеш її видалити? Всі закладки з неї буде втрачено.`);
             } else {
-                 shouldDelete = await showCustomConfirm(`Ви впевнені, що хочете видалити категорію "${nameToDelete}"?`);
+                 shouldDelete = await showCustomConfirm(`Точно хочеш видалити категорію "${nameToDelete}"?`);
             }
             
             if (!shouldDelete) return;
             
             deleteCategory(nameToDelete);
             onUpdateCallback();
-            overlay.remove();
+            window.gokuMotion.dismissOverlay(overlay);
         }
     });
 }
@@ -944,7 +1070,7 @@ function formatMenu(chapters, single) {
         options.push(
             ['cbz', 'archive', 'CBZ' + suffix, 'Оригінальні сторінки для читалки'],
             ['compressed', 'download', 'PDF' + suffix, 'Стиснуті зображення · менший файл'],
-            ['original', 'file-check-2', 'PDF' + suffix, 'Оригінальна якість']
+            ['original', 'file-text', 'PDF' + suffix, 'Оригінальна якість']
         );
     } else options.push(['epub', 'book-open', 'EPUB', 'Електронна книга']);
     return `
@@ -954,8 +1080,8 @@ function formatMenu(chapters, single) {
                 <i data-lucide="${icon}"></i>
                 <span>${name}<small>${hint}</small></span>
             </button>`).join('')}
-        <a href="./offline.html">Офлайн-бібліотека</a>
-        <button class="button" data-back>${single ? 'Скасувати' : 'Назад'}</button>`;
+        <a class="format-library" href="./offline.html"><i data-lucide="library"></i>Офлайн-бібліотека</a>
+        <button class="button" data-back><i data-lucide="${single ? 'x' : 'arrow-left'}"></i>${single ? 'Скасувати' : 'Назад'}</button>`;
 }
 
 // === НАЛАШТУВАННЯ ЧИТАЛКИ ===
@@ -1131,11 +1257,17 @@ export function initReaderHeaderBehavior(readerContentWrapper) {
     const header = document.querySelector('.reader-header');
     if (!header || !readerContentWrapper) return;
 
+    const mobile = window.matchMedia('(max-width: 768px), (pointer: coarse) and (max-height: 480px)');
     let lastScrollY = window.scrollY;
     let isHeaderVisible = true;
 
     const handleScroll = () => {
         const currentScrollY = window.scrollY;
+        // Keep chapter links reachable when the final page comes into view.
+        if (mobile.matches) {
+            if (currentScrollY !== lastScrollY) header.classList.remove('progress-open');
+            header.classList.toggle('at-chapter-end', readerContentWrapper.getBoundingClientRect().bottom <= window.innerHeight);
+        }
         
         if (currentScrollY < 50) {
             header.classList.add('is-top');
@@ -1196,6 +1328,13 @@ export function initReaderHeaderBehavior(readerContentWrapper) {
                 }
             }
             
+            if (mobile.matches) {
+                const expanded = header.classList.toggle('progress-open');
+                isHeaderVisible = expanded || window.scrollY < 50;
+                header.classList.toggle('hidden', !isHeaderVisible);
+                return;
+            }
+
             // Don't toggle header if we're at the very top of the page
             if (window.scrollY < 50) return;
             

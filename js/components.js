@@ -39,6 +39,10 @@ export class AppHeader extends HTMLElement {
                     margin: 0 auto;
                     max-width: 1200px;
                 }
+                @media(min-width:769px) and (hover:hover) and (pointer:fine){
+                    .header{max-width:clamp(1200px,84vw,1560px)}
+                    :focus-visible{outline:3px solid var(--accent-color);outline-offset:3px}
+                }
                 .logo {
                     display: inline-flex;
                     align-items: center;
@@ -553,10 +557,14 @@ const MANGA_CARD_CSS = `
         width: 100%;
         height: 100%;
         object-fit: cover;
-        transition: var(--component-transition, transform 0.5s var(--md-sys-motion-easing-emphasized));
+        transition: var(--component-transition, opacity 240ms ease-out, transform 0.5s var(--md-sys-motion-easing-emphasized));
         border-top-left-radius: 24px;
         border-top-right-radius: 24px;
     }
+    .card-image-container.pending {
+        background: var(--placeholder-fill);
+    }
+    .pending img { opacity: 0; }
     .card:hover img {
         transform: scale(1.08);
     }
@@ -581,9 +589,8 @@ const MANGA_CARD_CSS = `
     }
     h3 {
         margin: 0 0 0.25rem 0;
-        font-size: 1.05rem;
-        font-weight: 600;
-        line-height: 1.3;
+        font: var(--type-card);
+        letter-spacing: var(--tracking-card);
         text-shadow: 0 2px 5px rgba(0,0,0,0.1);
         display: -webkit-box;
         -webkit-line-clamp: 2;
@@ -694,6 +701,14 @@ export class MangaCard extends HTMLElement {
                 </div>
             </a>
         `;
+        const cover = this.getCoverImage();
+        if (!cover.complete) {
+            const frame = cover.parentElement;
+            frame.classList.add('pending');
+            const reveal = () => frame.classList.remove('pending');
+            cover.addEventListener('load', reveal, { once: true });
+            cover.addEventListener('error', reveal, { once: true });
+        }
     }
 
     getCoverImage() {

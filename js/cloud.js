@@ -1,11 +1,11 @@
 import { projectUrl, publishableKey } from './supabase-config.js';
-import { snapshot, restoreBackup } from './backup.js';
+import { snapshot, restoreBackup, applySnapshot } from './backup.js';
 
 const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(projectUrl) && publishableKey.startsWith('sb_publishable_');
 const marker = 'gokuraku.cloud.version';
 const table = 'reader_state';
 const callback = new URL('./', location.href).href;
-let profileCard, client, user, card, remote, baseline, busy = false, ready = false;
+let profileCard, client, user, card, remote, busy = false, ready = false;
 let status = configured ? 'Перевіряємо сеанс…' : 'Хмарний вхід ще не налаштовано. Локальні копії доступні.';
 const capture = () => ({ ...snapshot(), gokuSnowMode: localStorage.getItem('gokuSnowMode') });
 const version = row => user.id + ':' + row.revision;
@@ -35,7 +35,7 @@ export function initCloud() {
         history.replaceState(null, '', callback + (/^#(home|title|reader)(\?|$)/.test(target) ? target : '#cabinet?tab=clicker'));
     }
     starting = start(code, denied).catch(() => {
-        status = 'Не вдалося підключитися. Перевірте мережу та повторіть вхід.';
+        status = 'Не вдалося підключитися. Перевірте мережу та повтори вхід.';
         render();
     });
 }
@@ -54,17 +54,23 @@ async function start(code, denied) {
             user = session?.user;
             window.dispatchEvent(new Event("reader-auth"));
             ready = false;
-            remote = baseline = null;
+            remote = null;
+            if (user) setTimeout(() => user && run(refresh), 0);
             status = user ? 'Перевірте хмарну копію.' : 'Сеанс завершено. Дані на пристрої залишилися.';
             render();
         }
     });
-    status = failed ? 'Вхід не завершено. Спробуйте ще раз у цій вкладці.' : '';
+    status = failed ? 'Вхід не завершено. Спробуй ще раз у цій вкладці.' : '';
     render();
     if (user) run(refresh);
     setInterval(() => {
-        if (navigator.onLine && user && ready && linked() && JSON.stringify(capture()) !== baseline) run(save);
+        if (navigator.onLine && user && !document.hidden) run(refresh);
     }, 30000);
+    document.addEventListener('visibilitychange', () => {
+        if (!user || !navigator.onLine) return;
+        if (!document.hidden) run(refresh);
+        else if (linked() && Object.entries(capture()).some(([k,v]) => v !== remote.payload[k])) run(save);
+    });
     window.addEventListener('online', () => { if (user) run(refresh); });
 }
 
@@ -84,27 +90,103 @@ async function run(action) {
     } finally {
         if (owner !== user?.id) {
             ready = false;
-            remote = baseline = null;
+            remote = null;
         }
         busy = false;
         render();
     }
 }
 
+export async function recordGuestOpen(book_id, part_id) {
+    try {
+        await starting;
+        if (!client || user || !navigator.onLine || navigator.globalPrivacyControl) return;
+        const key = 'gokuraku.guest';
+        const device = localStorage.getItem(key) || crypto.randomUUID();
+        localStorage.setItem(key, device);
+        await client.rpc('reader_guest_open', { device, book_id, part_id });
+    } catch { /* Analytics must never interrupt reading. */ }
+}
+
+function mergeCopies(local, cloud, previous) {
+    const merged = { ...local };
+    for (const key of Object.keys(local)) {
+        const a = local[key], b = cloud[key] ?? null;
+        if (a === b || (previous && previous[key] === b)) continue;
+        if (a === null || (previous && previous[key] === a)) {
+            merged[key] = b;
+        } else if (b && key === 'mangaHistory') {
+            const entries = [...JSON.parse(a), ...JSON.parse(b)].sort((x,y) => Date.parse(y.timestamp)-Date.parse(x.timestamp));
+            const seen = new Set();
+            merged[key] = JSON.stringify(entries.filter(item => {
+                const id = item.mangaId + ':' + item.chapterId;
+                if (seen.has(id)) return false;
+                seen.add(id);
+                return true;
+            }).slice(0,500));
+        } else if (b && key === 'mangaBookmarks') {
+            const bookmarks = JSON.parse(a);
+            const ids = new Set(bookmarks.categories.flatMap(c => c.mangaIds.map(String)));
+            for (const category of JSON.parse(b).categories) {
+                let target = bookmarks.categories.find(c => c.name === category.name);
+                if (!target) {
+                    target = { ...category, mangaIds: [] };
+                    bookmarks.categories.push(target);
+                }
+                for (const id of category.mangaIds) if (!ids.has(String(id))) {
+                    target.mangaIds.push(id);
+                    ids.add(String(id));
+                }
+            }
+            merged[key] = JSON.stringify(bookmarks);
+        } else if (b && !previous) {
+            merged[key] = b;
+        }
+    }
+    return merged;
+}
+
 async function refresh() {
     const owner = user.id;
+    if (linked()) {
+        const check = await client.from(table).select('revision').eq('user_id', owner).maybeSingle();
+        if (owner !== user?.id) return;
+        if (check.error) throw check.error;
+        if (check.data?.revision === remote.revision && linked()) {
+            ready = true;
+            if (Object.entries(capture()).some(([k,v]) => v !== (remote.payload[k] ?? null))) return save();
+            status = 'Автосинхронізація кожні 30 с · ' + timestamp();
+            return;
+        }
+    }
     const result = await client.from(table).select('*').eq('user_id', owner).maybeSingle();
     if (owner !== user?.id) return;
     if (result.error) throw result.error;
     remote = result.data;
     ready = true;
-    if (!remote) {
-        status = 'Це перший вхід. Збережіть дані цього пристрою в хмарі, щоб увімкнути автозбереження.';
+    const saved = localStorage.getItem(marker);
+    if (saved && !saved.startsWith(owner + ':')) {
+        status = 'На пристрої залишилися дані іншого акаунта. Виберіть копію для синхронізації.';
         return;
     }
-    baseline = JSON.stringify(Object.fromEntries(Object.keys(capture()).map(k => [k, remote.payload[k]])));
-    status = linked() ? 'Автозбереження змін кожні 30 с. Копія від ' + timestamp()
-        : 'Копія від ' + timestamp() + '. Виберіть, яку версію залишити. За потреби спочатку експортуйте локальну копію.';
+    if (!remote) return save();
+    const local = capture();
+    const cloud = Object.fromEntries(Object.keys(local).map(k => [k, remote.payload[k] ?? null]));
+    const previous = saved && JSON.parse(localStorage.getItem(marker + '.base'));
+    const merged = linked() ? local : mergeCopies(local, cloud, previous);
+    if (JSON.stringify(merged) !== JSON.stringify(local)) {
+        applySnapshot(merged);
+        window.dispatchEvent(new Event('reader-synced'));
+    }
+    if (JSON.stringify(merged) !== JSON.stringify(cloud)) return save();
+    remember(cloud);
+    status = 'Автосинхронізація кожні 30 с · ' + timestamp();
+}
+
+function remember(payload) {
+    localStorage.setItem(marker, version(remote));
+    try { localStorage.setItem(marker + '.base', JSON.stringify(payload)); }
+    catch { localStorage.removeItem(marker + '.base'); }
 }
 
 async function save() {
@@ -117,8 +199,7 @@ async function save() {
     if (owner !== user?.id) return;
     if (result.error) throw result.error;
     remote = { ...result.data, payload };
-    baseline = JSON.stringify(payload);
-    localStorage.setItem(marker, version(remote));
+    remember(payload);
     status = 'Збережено ' + timestamp() + '. Автозбереження змін кожні 30 с.';
 }
 
@@ -159,7 +240,7 @@ function render() {
         handle.textContent = login ? '@' + login : 'GitHub';
         sub.append(handle, 'З нами з ' + new Date(user.created_at).toLocaleDateString('uk-UA'));
     } else {
-        sub.textContent = 'Увійдіть для синхронізації, оцінок і коментарів.';
+        sub.textContent = 'Увійди для автосинхронізації між пристроями. Гостьові відкриття розділів враховуються за випадковим кодом браузера.';
     }
     identity.append(name, sub);
     const badge = profileCard.querySelector('.admin-badge');
@@ -188,22 +269,22 @@ function render() {
             const { error } = await client.auth.signInWithOAuth({ provider: 'github', options: { redirectTo: callback } });
             if (error) throw error;
         }), actions);
-        if (!status) message.textContent = 'Дані зберігаються на цьому пристрої. Для хмарної копії увійдіть через GitHub.';
+        if (!status) message.textContent = 'Дані зберігаються на цьому пристрої. Для хмарної копії увійди через GitHub.';
     } else if (user) {
         if (ready) {
-            button(remote && !linked() ? 'Замінити хмарну копію' : 'Зберегти в хмарі', () => {
-                if (!remote || linked() || confirm('Замінити копію в хмарі даними з цього пристрою?')) run(save);
+            button(!remote ? 'Зберегти як першу копію' : !linked() ? 'Замінити хмарну копію' : 'Зберегти в хмарі', () => {
+                if (linked() || confirm('Замінити копію в хмарі даними з цього пристрою?')) run(save);
             });
             if (remote) button('Відновити з хмари', () => {
                 restoreBackup({ format: 'gokuraku-backup', version: 1, data: remote.payload }, true,
-                    () => localStorage.setItem(marker, version(remote)));
+                    () => remember(remote.payload));
             });
         }
         button('Перевірити копію', () => run(refresh));
         button('Вийти', () => run(async () => {
             const { error } = await client.auth.signOut({ scope: 'local' });
             if (error) throw error;
-            localStorage.removeItem(marker);
+            // Keep the owner marker to prevent cross-account uploads.
         }), actions);
     }
     card.append(message);

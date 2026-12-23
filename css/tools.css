@@ -67,7 +67,8 @@ body {
     text-decoration: none;
     font-size: 0.88rem;
     font-weight: 600;
-    transition: all 0.2s var(--motion-ease-standard);
+    transition: 0.2s var(--motion-ease-standard);
+    transition-property: border-color, color, background-color, transform;
 }
 
 .tools-back-btn:hover {
@@ -118,7 +119,8 @@ body {
     font-family: inherit;
     font-size: 0.88rem;
     font-weight: 700;
-    transition: all 0.2s var(--motion-ease-standard);
+    transition: 0.2s var(--motion-ease-standard);
+    transition-property: color, background-color, box-shadow, border-radius;
 }
 
 .tool-tab:hover {
@@ -151,6 +153,8 @@ body {
 }
 
 .tool-title-badge {
+    font: var(--type-section);
+    letter-spacing: var(--tracking-section);
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -159,12 +163,9 @@ body {
     border: 1px solid var(--border-color);
     padding: 0.5rem 1.75rem;
     border-radius: var(--radius-full);
-    font-size: 1.15rem;
-    font-weight: 800;
-    letter-spacing: 2px;
-    text-transform: uppercase;
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15), 0 0 15px var(--glow-color);
-    transition: all 0.3s var(--motion-ease-spring);
+    transition: 0.3s var(--motion-ease-spring);
+    transition-property: color, background-color, transform;
 }
 
 .tool-title-badge i, .tool-title-badge svg {
@@ -211,15 +212,13 @@ body {
 }
 
 .slicer-card-title {
-    font-size: 1.05rem;
-    font-weight: 700;
+    font: var(--type-card);
+    letter-spacing: var(--tracking-card);
     display: flex;
     align-items: center;
     gap: 0.5rem;
     margin: 0;
     color: var(--text-light);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -238,11 +237,11 @@ body {
 }
 
 .form-label {
+    font: var(--type-label);
+    letter-spacing: normal;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 0.82rem;
-    font-weight: 600;
     color: var(--secondary-text);
     margin-bottom: 0.4rem;
     white-space: nowrap;
@@ -265,7 +264,8 @@ body {
     font-size: 0.88rem;
     font-family: inherit;
     font-weight: 500;
-    transition: all 0.2s var(--motion-ease-standard);
+    transition: 0.2s var(--motion-ease-standard);
+    transition-property: border-color, box-shadow, background-color;
     box-sizing: border-box;
     text-overflow: ellipsis;
 }
@@ -283,10 +283,11 @@ body {
 }
 
 .btn-full {
+    font: var(--type-button);
+    letter-spacing: normal;
     width: 100%;
     margin-top: 1rem;
     padding: 0.85rem 1.5rem;
-    font-size: 0.95rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -319,7 +320,8 @@ body {
     padding: 3.5rem 2rem;
     text-align: center;
     cursor: pointer;
-    transition: all 0.3s var(--motion-ease-fluid);
+    transition: 0.3s var(--motion-ease-fluid);
+    transition-property: background-color, border-color, box-shadow, transform;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -356,14 +358,15 @@ body {
 }
 
 .dropzone-title {
-    font-size: 1.15rem;
-    font-weight: 700;
+    font: var(--type-card);
+    letter-spacing: var(--tracking-card);
     margin: 0 0 0.5rem;
     color: var(--text-light);
 }
 
 .dropzone-desc {
-    font-size: 0.88rem;
+    font: var(--type-caption);
+    letter-spacing: normal;
     color: var(--secondary-text);
     margin: 0 0 1.25rem;
 }
@@ -461,7 +464,8 @@ body {
 }
 
 .file-size-badge {
-    font-size: 0.75rem;
+    font: var(--type-badge);
+    letter-spacing: normal;
     color: var(--secondary-text);
     flex-shrink: 0;
     margin-left: 0.5rem;
@@ -519,10 +523,8 @@ html[data-theme="light"] .processing-overlay {
 }
 
 .progress-title {
-    font-size: 1.4rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
+    font: var(--type-section);
+    letter-spacing: var(--tracking-section);
     margin: 0 0 0.5rem;
     color: var(--text-light);
 }
@@ -566,10 +568,8 @@ html[data-theme="light"] .processing-overlay {
 }
 
 .results-info h2 {
-    font-size: 1.3rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
+    font: var(--type-section);
+    letter-spacing: var(--tracking-section);
     margin: 0 0 0.25rem;
     text-align: left;
 }
@@ -604,7 +604,8 @@ html[data-theme="light"] .processing-overlay {
     display: flex;
     flex-direction: column;
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
-    transition: all 0.3s var(--motion-ease-fluid);
+    transition: 0.3s var(--motion-ease-fluid);
+    transition-property: transform, border-color, box-shadow;
     position: relative;
 }
 
@@ -764,10 +765,8 @@ html[data-theme="light"] .processing-overlay {
 }
 
 .tools-info-header h2 {
-    font-size: 1.5rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
+    font: var(--type-section);
+    letter-spacing: var(--tracking-section);
     margin: 0 0 0.5rem;
     color: var(--text-light);
 }
@@ -896,8 +895,8 @@ html[data-theme="light"] .processing-overlay {
 }
 
 .modal-title {
-    font-size: 1.35rem;
-    font-weight: 800;
+    font: var(--type-card);
+    letter-spacing: var(--tracking-card);
     color: var(--text-light);
     margin: 0;
     display: flex;
@@ -930,7 +929,8 @@ html[data-theme="light"] .processing-overlay {
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: 0.2s;
+    transition-property: color, border-color, background-color, transform;
 }
 
 .stepper-btn:hover {
@@ -952,13 +952,11 @@ html[data-theme="light"] .processing-overlay {
 }
 
 .preview-label {
-    font-size: 0.75rem;
+    font: var(--type-label);
+    letter-spacing: normal;
     color: var(--secondary-text);
     display: block;
     margin-bottom: 0.35rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
 }
 
 .preview-filename {
@@ -1089,3 +1087,81 @@ html[data-theme="light"] .processing-overlay {
     .footer-grid { gap: 1.75rem; padding-bottom: 1.5rem; }
     .footer-bottom p { margin: 0; }
 }
+
+@media (max-width: 768px) {
+    .chapter-stepper .stepper-btn { flex: 0 0 44px; }
+    .chapter-stepper input { min-width: 0; }
+    .modal-backdrop { align-items: flex-end; padding: 0; }
+    .modal-card {
+        max-height: 94dvh;
+        border-radius: 28px 28px 0 0;
+        padding: 18px;
+        overflow-y: auto;
+        padding-bottom: max(18px, env(safe-area-inset-bottom));
+    }
+    .modal-card input { font-size: 16px; }
+    .modal-footer { flex-wrap: wrap; }
+    .modal-footer > button { flex: 1 1 auto; min-height: 44px; }
+}
+@media(min-width:769px) and (hover:hover) and (pointer:fine) {
+    .file-list-item[draggable=true] {cursor:grab}
+    .dropzone-box:focus-visible {outline:3px solid var(--accent-color)}
+    .slicer-grid aside.slicer-card {position:sticky;top:1rem;align-self:start;max-height:calc(100dvh - 2rem);overflow:auto}
+    #slicer-btn-start,#comp-btn-start {position:sticky;bottom:0}
+}
+@media(min-width:769px) and (hover:hover) and (pointer:fine) {
+    body:has(#download-modal.modal-open) {overflow:hidden}
+    #download-modal-content {max-height:85dvh;overflow:auto}
+}
+
+/* Shared format and processing menus */
+select.slicer-select[hidden], .tool-select-menu[hidden] { display:none; }
+.tool-select-trigger, .tool-select-menu button {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    min-height:44px;
+    text-align:left;
+    cursor:pointer;
+}
+.tool-select-trigger::after {
+    content:'';
+    flex:none;
+    width:8px;
+    height:8px;
+    border:solid var(--accent-color);
+    border-width:0 2px 2px 0;
+    transform:rotate(45deg);
+    margin:0 4px 4px;
+}
+.tool-select-trigger[aria-expanded=true] { border-color:var(--accent-color); }
+.tool-select-trigger[aria-expanded=true]::after { transform:rotate(225deg); margin-bottom:-4px; }
+.tool-select-menu {
+    position:fixed;
+    z-index:2000;
+    box-sizing:border-box;
+    overflow:auto;
+    overscroll-behavior:contain;
+    padding:5px;
+    background:var(--card-background);
+    border:1px solid var(--border-color);
+    border-radius:var(--radius-m);
+    box-shadow:0 10px 32px #0003;
+}
+.tool-select-menu button {
+    width:100%;
+    padding:10px 12px;
+    border:0;
+    border-radius:12px;
+    font:500 .88rem/1.4 var(--site-font);
+    background:transparent;
+    color:var(--text-light);
+}
+.tool-select-menu button:enabled:is(:hover,:focus-visible,[aria-pressed=true]) {
+    background:color-mix(in srgb,var(--accent-color) 12%,transparent);
+    color:var(--accent-color);
+}
+.tool-select-menu button:focus-visible { outline:2px solid var(--accent-color); outline-offset:-2px; }
+.tool-select-menu button[aria-pressed=true]::after { content:'✓'; font-weight:700; }
+.tool-select-menu button:disabled { opacity:.55; cursor:not-allowed; }

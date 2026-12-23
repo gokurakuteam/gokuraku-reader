@@ -7,8 +7,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Тайпер — Gokuraku</title>
   <link rel="icon" href="../icons/icon-256.ico">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../css/theme.css">
   <link rel="stylesheet" href="../css/editor.css">
   <link rel="stylesheet" href="./style.css">
@@ -71,16 +69,13 @@
       <button class="m3-btn tool-btn" data-tool="bubble" title="Намалювати бабл (D і перетягування). Розпізнати контур подвійним кліком">
         <i data-lucide="message-circle"></i> Бабл <kbd>D</kbd>
       </button>
-      <button class="m3-btn tool-btn" data-tool="text" title="Вставити вільний текст без бабла (T)">
-        <i data-lucide="type"></i> Текст <kbd>T</kbd>
+      <button class="m3-btn tool-btn" data-tool="text" title="Звук (T) · Клік або протягніть уздовж напису">
+        <i data-lucide="zap"></i> Звук <kbd>T</kbd>
       </button>
       <button class="m3-btn tool-btn" data-tool="eyedropper" title="Піпетка — взяти колір зі сторінки (I)">
         <i data-lucide="pipette"></i> Піпетка <kbd>I</kbd>
       </button>
       <button class="m3-btn tool-btn" data-tool="brush" title="Пензель для кліну (B / И)"><i data-lucide="brush"></i></button>
-      <button class="m3-btn tool-btn" data-tool="eraser" title="Ластик — клік по об'єкту видаляє його (E)">
-        <i data-lucide="eraser"></i> Ластик <kbd>E</kbd>
-      </button>
     </div>
 
     <div class="toolbar-divider"></div>
@@ -134,12 +129,12 @@
       <div class="tab-pane active" id="tab-text">
         <div class="m3-card">
           <div class="section-header">
-            <span class="card-title">Вміст бабла</span>
+            <span class="card-title">Форматування</span>
             <button class="m3-btn m3-btn-primary m3-btn-sm" id="btn-autofit" title="Скинути ручний кегль і автоматично вписати текст">
               <i data-lucide="wand-sparkles"></i> Вписати
             </button>
           </div>
-          <details><summary>Редагувати текст</summary><textarea id="prop-text" aria-describedby="text-layout-status" rows="3" placeholder="Виберіть бабл або двічі клікніть по ньому на полотні..."></textarea></details>
+          <details><summary>Вміст бабла</summary><textarea id="prop-text" aria-describedby="text-layout-status" rows="3" placeholder="Виберіть бабл або двічі клікніть по ньому на полотні..."></textarea></details>
 
 
           <div class="toggle-bar">
@@ -155,9 +150,11 @@
           <div class="text-align-field text-color-field">
             <label for="quick-text-color">Колір тексту</label>
             <div class="text-color-controls" role="group" aria-label="Колір тексту">
-              <button type="button" data-text-color="#000000" aria-label="Чорний" title="Чорний"></button>
-              <button type="button" data-text-color="#ffffff" aria-label="Білий" title="Білий"></button>
-              <input type="color" id="quick-text-color" value="#000000" aria-label="Палітра кольорів">
+              <button type="button" data-text-color="#000000" aria-label="Чорний текст" title="Чорний текст"></button>
+              <button type="button" data-text-color="#ffffff" aria-label="Білий текст" title="Білий текст"></button>
+              <span class="custom-color" title="Вибрати інший колір тексту">
+                <input type="color" id="quick-text-color" value="#000000" aria-label="Вибрати інший колір тексту">
+              </span>
             </div>
           </div>
           <div class="text-align-field text-color-field">
@@ -165,7 +162,9 @@
             <div class="text-color-controls" role="group" aria-label="Колір обведення">
               <button type="button" data-stroke-color="#000000" aria-label="Чорне обведення" title="Чорне обведення"></button>
               <button type="button" data-stroke-color="#ffffff" aria-label="Біле обведення" title="Біле обведення"></button>
-              <input type="color" id="prop-stroke-color" value="#ffffff" aria-label="Палітра обведення">
+              <span class="custom-color" title="Вибрати інший колір обведення">
+                <input type="color" id="prop-stroke-color" value="#ffffff" aria-label="Вибрати інший колір обведення">
+              </span>
             </div>
           </div>
           <label class="text-align-field" data-scrub="prop-stroke-width" data-step="1">Товщина обведення
@@ -184,7 +183,7 @@
 
         <div class="grid-2col">
           <div class="num-field" title="Крутіть колесико миші або тягніть назву вліво-вправо">
-            <label data-scrub="prop-fontsize" data-step="1"><i data-lucide="move-horizontal"></i> Кегль</label>
+            <label data-scrub="prop-fontsize" data-step="1"><i data-lucide="move-horizontal"></i> Розмір</label>
             <input type="number" id="prop-fontsize" min="0.25" step="any" value="42">
           </div>
           <div class="num-field" title="Відступ тексту від стінок бабла">
@@ -199,11 +198,11 @@
           <div class="typography-label">Параметри тексту <span>Тягніть назву для зміни</span></div>
           <div class="grid-2col">
             <div class="num-field" title="Мінімальний кегль для автопідбору">
-              <label data-scrub="prop-minfont" data-step="1"><i data-lucide="move-horizontal"></i> Мін. авто</label>
+              <label data-scrub="prop-minfont" data-step="1"><i data-lucide="move-horizontal"></i> Мін. розмір</label>
               <input type="number" id="prop-minfont" min="1" disabled value="24">
             </div>
             <div class="num-field" title="Максимальний кегль для автопідбору">
-              <label data-scrub="prop-maxfont" data-step="1"><i data-lucide="move-horizontal"></i> Макс. авто</label>
+              <label data-scrub="prop-maxfont" data-step="1"><i data-lucide="move-horizontal"></i> Макс. розмір</label>
               <input type="number" id="prop-maxfont" min="1" disabled value="68">
             </div>
             <div class="num-field" title="Міжрядковий інтервал (множник)">
@@ -226,19 +225,19 @@
               <i data-lucide="bookmark-plus"></i> Зберегти
             </button>
           </div>
-          <p class="helper-text">Натисніть на стиль, щоб застосувати. Клавіші 1–9 працюють для перших дев’яти стилів.</p>
+          <p class="helper-text">Тека містить стилі тексту, ефектів і назви тайтлу.</p>
           <div class="style-folders">
             <label for="style-folder-select">Тека тайтлу</label>
             <select id="style-folder-select"></select>
             <label class="m3-btn m3-btn-sm">+ Назва тайтлу (PNG)<input type="file" id="title-file" accept="image/png" multiple hidden></label>
             <div id="titles"></div>
-            <div class="folder-actions">
-              <button type="button" class="m3-btn m3-btn-sm" id="folder-create">Нова</button>
-              <button type="button" class="m3-btn m3-btn-sm" id="folder-rename">Назва</button>
+            <details><summary>Керування теками</summary><div class="folder-actions">
+              <button type="button" class="m3-btn m3-btn-sm" id="folder-create">Нова тека</button>
+              <button type="button" class="m3-btn m3-btn-sm" id="folder-rename">Перейменувати</button>
               <button type="button" class="m3-btn m3-btn-sm" id="folder-delete">Видалити</button>
               <button type="button" class="m3-btn m3-btn-sm" id="folder-export">Експорт</button>
               <label class="m3-btn m3-btn-sm">Імпорт<input type="file" id="folder-import" accept=".json,application/json" hidden></label>
-            </div>
+            </div></details>
           </div>
           <div class="preset-list" id="preset-list"></div>
         </div>
@@ -265,25 +264,20 @@
         </div>
       </div>
 
-      <!-- ВКЛАДКА 2: КОЛІР, ГРАДІЄНТ, ОБВОДКА ТА СВІТІННЯ -->
+      <!-- Ефекти напису -->
       <div class="tab-pane" id="tab-effects">
-        <details open class="m3-card" id="effects">
-          <summary>Деформація звуку</summary>
-          <select name="warp" aria-label="Деформація">
-            <option value="none">Немає</option><option value="arc">Дуга</option><option value="bulge">Випуклість</option>
-            <option value="flag">Позначка</option><option value="rise">Підйом</option>
-          </select>
-          <label>Вигин<input type="range" name="bend" min="-100" max="100"><output></output></label>
-          <label>Нахил ↕<input type="range" name="skewY" min="-60" max="60"><output></output></label>
-          <label>Нахил ↔<input type="range" name="skew" min="-60" max="60"><output></output></label>
-          <button class="m3-btn" id="reset-effects">Скинути деформацію</button>
-        </details>
-        <details open class="m3-card"><summary>Маска тексту</summary>
-          <div class="mask-actions"><button class="m3-btn" id="mask-paint">Пензель</button><button class="m3-btn" id="mask-wand">Паличка</button>
+        <details class="m3-card"><summary>Маска тексту</summary>
+          <div class="mask-actions"><button class="m3-btn" id="mask-paint">Пензель</button><button class="m3-btn" id="mask-wand">Чарівна паличка</button>
           <button class="m3-btn" id="mask-clear" title="Прибрати маску"><i data-lucide="trash-2"></i></button></div>
+          <label class="mask-opacity">Прозорість маски <input type="range" id="mask-opacity" min="0" max="100" value="0"><output>0%</output></label>
         </details>
-        <div class="m3-card">
-          <span class="card-title">Заливка та градієнт</span>
+        <details open class="m3-card" id="effects">
+          <summary>Звуки й ефекти</summary>
+          <div id="sound-panel"></div>
+        </details>
+        <details id="legacy-effects" hidden>
+          <summary>Ефекти попереднього формату</summary>
+        <div hidden>
           <div id="gradient-preview"></div>
           <label class="text-align-field">Кут °<input type="number" id="gradient-angle" value="90" min="-360" max="360">
           <button class="m3-btn" id="reverse-gradient" title="Поміняти кольори місцями">⇄</button></label>
@@ -331,10 +325,7 @@
           </div>
         </div>
 
-        <div class="m3-card">
-          <span class="card-title">Останні використані</span>
-          <div class="swatch-list" id="recent-swatches"></div>
-        </div>
+        </details>
       </div>
 
       <section class="m3-card style-shortcuts" aria-label="Гарячі клавіші стилів">
@@ -348,11 +339,35 @@
     <section class="canvas-viewport" id="canvas-viewport">
       <canvas id="scan-canvas" aria-hidden="true"></canvas>
       <canvas id="main-canvas"></canvas>
+      <div id="sound-bar" role="group" aria-label="Форма звуку" hidden>
+        <button type="button" class="m3-btn" data-shape="straight" title="Прямо">Прямо</button>
+        <button type="button" class="m3-btn" data-shape="curve" title="По кривій">По кривій</button>
+        <button type="button" class="m3-btn" data-shape="fill" title="У контурі">У контурі</button>
+        <button type="button" class="m3-btn" id="sound-settings" aria-controls="sound-settings-panel" aria-expanded="false" aria-label="Стиль і параметри літер" title="Стиль і параметри літер"><i data-lucide="sliders-horizontal"></i></button>
+        <button type="button" class="m3-btn" data-close title="Скасувати (Esc)" aria-label="Скасувати"><i data-lucide="x"></i></button>
+        <div class="sound-source">
+          <input type="text" id="sound-text" aria-label="Текст звуку" placeholder="Введіть звук або напишіть на полотні" autocomplete="off">
+          <button type="button" class="m3-btn" id="sound-auto" aria-pressed="false" title="Брати вибраний рядок із перекладу">Авто</button>
+        </div>
+        <div id="sound-settings-panel" hidden>
+          <div class="sound-options">
+            <select aria-label="Шрифт або стиль звуку"></select>
+            <button type="button" class="m3-btn" data-motion="none" title="Без розкиду">Рівно</button>
+            <button type="button" class="m3-btn" data-motion="gentle">Динаміка</button>
+            <button type="button" class="m3-btn" data-motion="chaos">Хаос</button>
+          </div>
+          <div class="sound-config"><canvas width="270" height="144" aria-label="Зразок напису"></canvas><div class="sound-fields"></div></div>
+        </div>
+      </div>
       <div id="brush-bar" hidden>
         <select id="brush-mode" aria-label="Пензель"><option value="color">Колір</option><option value="local">Заповнення</option><option value="ai">ШІ · Hugging Face</option></select>
         <input id="brush-color" type="color" value="#ffffff" aria-label="Колір пензля">
-        <select id="mask-mode" aria-label="Маска"><option value="hide">Приховати</option><option value="restore">Відновити</option><option value="wand">Паличка</option></select>
-        <input id="brush-size" type="number" min="2" max="200" value="30" aria-label="Розмір пензля"> px
+        <select id="mask-mode" aria-label="Маска"><option value="hide">Приховати</option><option value="restore">Відновити</option><option value="wand">Чарівна паличка</option></select>
+        <label class="brush-size-field">
+          <span data-scrub="brush-size" title="Тягніть, щоб змінити розмір"><i data-lucide="move-horizontal"></i></span>
+          <input id="brush-size" type="number" min="2" max="200" value="30" aria-label="Розмір пензля у пікселях">
+          <span>px</span>
+        </label>
         <button id="brush-done" class="m3-btn">Готово</button>
         <small hidden id="ai-info">Маску й фрагмент отримає Hugging Face</small>
       </div>
@@ -457,6 +472,10 @@
   <script src="js/library.js"></script>
   <script src="js/resources.js"></script>
   <script src="js/archive.js"></script>
+  <script src="js/soundShape.js"></script>
+  <script src="js/soundLetters.js"></script>
+  <script src="js/soundOptions.js"></script>
+  <script src="js/sounds.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/imports.js"></script>
   <script src="js/detection.js"></script>

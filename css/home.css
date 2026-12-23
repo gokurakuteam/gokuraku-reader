@@ -154,15 +154,12 @@
     margin-bottom: 0.6rem;
 }
 .hero-title {
+    font: var(--type-display);
+    letter-spacing: var(--tracking-display);
     text-align: start;
-    font-size: clamp(1.8rem, 3.2vw, 2.75rem);
-    text-transform: none;
     text-wrap: balance;
     overflow-wrap: anywhere;
-    font-weight: 800;
-    line-height: 1.2;
     margin: 0;
-    letter-spacing: -0.025em;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -453,10 +450,8 @@ html[data-theme="light"] .btn-secondary:hover {
     margin-bottom: 1.25rem;
 }
 .section-title {
-    font-size: 1.25rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
+    font: var(--type-section);
+    letter-spacing: var(--tracking-section);
     color: var(--text-light);
     display: inline-flex;
     align-items: center;
@@ -575,9 +570,9 @@ html[data-theme="light"] .updates .update-list li a::before {
     margin-right: 1.5rem;
 }
 .update-info h3 {
+    font: var(--type-card);
+    letter-spacing: var(--tracking-card);
     margin: 0 0 0.35rem 0;
-    font-size: 1.1rem;
-    font-weight: 600;
     color: var(--text-light);
     transition: color 0.3s ease;
     display: -webkit-box;
@@ -591,9 +586,9 @@ html[data-theme="light"] .update-info h3 {
     color: #1D1B20;
 }
 .update-info p {
+    font: var(--type-caption);
+    letter-spacing: normal;
     margin: 0;
-    font-size: 0.9rem;
-    font-weight: 500;
     color: var(--secondary-text);
 }
 .update-time-pill, .updates .update-time {
@@ -638,12 +633,12 @@ html[data-theme="light"] .update-info h3 {
     padding: 1.25rem 0.75rem 0.75rem;
 }
 .side-widget-title {
+    font: var(--type-section);
+    letter-spacing: var(--tracking-section);
     display: flex;
     align-items: center;
     gap: 0.6rem;
     margin: 0 0.5rem;
-    font-size: 1.2rem;
-    font-weight: 750;
     color: var(--text-light);
 }
 .side-widget-title svg { color: var(--accent-color); }
@@ -696,8 +691,8 @@ html[data-theme="light"] .update-info h3 {
     line-height: 2rem;
 }
 .leader-title {
-    font-size: 0.9rem;
-    font-weight: 600;
+    font: var(--type-card);
+    letter-spacing: var(--tracking-card);
     overflow-wrap: anywhere;
 }
 .leader-cover {
@@ -790,16 +785,13 @@ html[data-theme="light"] .update-info h3 {
     flex-shrink: 0;
 }
 .community-card h2 {
+    font: var(--type-page);
+    letter-spacing: var(--tracking-display);
     margin: 0;
     overflow-wrap: anywhere;
     color: var(--text-light);
-    font-size: clamp(1.5rem, 2.4vw, 2rem);
-    font-weight: 800;
-    line-height: 1.15;
     text-align: start;
-    text-transform: none;
     text-wrap: balance;
-    letter-spacing: -0.025em;
 }
 .community-card p {
     margin: 0;
@@ -1030,9 +1022,7 @@ html[data-theme="light"] .update-info h3 {
         flex: none;
     }
 
-    .section-title {
-        font-size: 1.1rem;
-    }
+
     .btn-catalog-link {
         padding: 0.45rem 0.95rem;
         font-size: 0.8rem;
@@ -1069,4 +1059,23 @@ html[data-theme="light"] .update-info h3 {
     .update-info {
         margin-right: 0.5rem;
     }
+}
+
+.mobile-search-banner .search-box { padding: 2px 14px 2px 4px; gap: 2px; }
+.mobile-search-banner button {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    height: 44px;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+}
+.mobile-search-banner input { height: 44px; background: transparent; }
+.mobile-search-banner .search-box:focus-within { border-color: var(--accent-color); }
+.mobile-thumb-pill {
+    max-width: 80%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }

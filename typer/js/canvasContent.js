@@ -119,7 +119,8 @@ Object.assign(window.CanvasStrip, {
 
     AppState.saveSnapshot(true);
 
-    const matchedPreset = AppState.presets.find(p => (p.autoTypes || (p.autoType && p.autoType !== 'none' ? [p.autoType] : [])).includes(entry.type));
+    const chosen=entry.type==='sound' && SoundShape.soundPresets().includes(SoundShape.preferred) && SoundShape.preferred;
+    const matchedPreset = chosen || AppState.presets.find(p => (p.autoTypes || (p.autoType && p.autoType !== 'none' ? [p.autoType] : [])).includes(entry.type));
     item.rawText = entry.text;
     item.textOffsetX = item.textOffsetY = 0;
     item.lines = [];
@@ -172,11 +173,13 @@ Object.assign(window.CanvasStrip, {
       else {
         row.addEventListener('click', () => {
           AppState.activeTransIndex = idx;
+          if(AppState.activeTool==='text' && !SoundShape.target) SoundShape.chooseText(item);
           this.updateTranslationSelection(false);
           this.markProjectChanged();
           this.requestRender();
         });
         row.addEventListener('dblclick', () => {
+          if(AppState.activeTool==='text') return;
           this.insertCurrentTranslationLine(idx);
         });
       }
@@ -204,47 +207,26 @@ Object.assign(window.CanvasStrip, {
       }
     }
     this.updateTranslationProgress();
+    if(AppState.activeTool==='text' && !SoundShape.target) SoundShape.syncText();
   },
 
   updateTranslationProgress() {
+    const placed=AppState.placedSounds();
     let total = 0, remaining = 0;
     AppState.translations.forEach((item, index) => {
       if (!AppState.isInsertableTranslation(item)) return;
       total++;
-      if (AppState.activeTransIndex >= 0 && index >= AppState.activeTransIndex) remaining++;
+      const used=placed.has(item.soundKey);
+      this.translationRows?.get(index)?.classList.toggle('sound-placed',used);
+      if (!used && AppState.activeTransIndex >= 0 && index >= AppState.activeTransIndex) remaining++;
     });
     const percent = total ? Math.floor(100 * (total - remaining) / total) : 0;
     document.getElementById('translation-progress').value = percent;
     document.getElementById('translation-progress-label').textContent = `${percent}% · Попереду ${remaining}`;
   },
 
-  renderRecentSwatches() {
-    const box = document.getElementById('recent-swatches');
-    box.innerHTML = '';
-    AppState.recents.forEach(r => {
-      const sw = document.createElement('div');
-      sw.className = 'swatch';
-      sw.style.background = r.useGradient ? `linear-gradient(${(r.gradientAngle??90)+90}deg, ${r.fill}, ${r.grad2})` : r.fill;
-      if (r.strokeWidth > 0) sw.style.border = `2px solid ${r.stroke}`;
-      if (r.glowBlur > 0) sw.style.boxShadow = `0 0 6px ${r.glowColor}`;
-      sw.title = 'Клік — застосувати збережений колір/градієнт';
-      sw.addEventListener('click', () => {
-        document.getElementById('prop-fill-color').value = r.fill;
-        AppState.useGradient = !!r.useGradient;
-        document.getElementById('gradient-angle').value = r.gradientAngle ?? 90;
-        if (r.grad2) document.getElementById('prop-grad-color2').value = r.grad2;
-        document.getElementById('prop-stroke-width').value = r.strokeWidth || 0;
-        document.getElementById('prop-stroke-color').value = r.stroke || '#ffffff';
-        document.getElementById('prop-text-blur').value = r.textBlur || 0;
-        document.getElementById('prop-glow-blur').value = r.glowBlur || 0;
-        document.getElementById('prop-glow-color').value = r.glowColor || '#00e5ff';
-        this.applyUIStyleToSelected(false);
-      });
-      box.appendChild(sw);
-    });
-  },
-
   renderPresets() {
+    if(AppState.activeTool==='text') SoundShape.bar();
     const box = document.getElementById('preset-list');
     box.innerHTML = '';
     const shortcuts = document.getElementById('style-shortcuts');
@@ -298,7 +280,7 @@ Object.assign(window.CanvasStrip, {
         Object.assign(p, changes);
         AppState.presets.forEach(other => {
           if (other === p) return;
-          other.autoTypes = (other.autoTypes || (other.autoType && other.autoType !== 'none' ? [other.autoType] : [])).filter(type => !p.autoTypes.includes(type));
+          other.autoTypes = (other.autoTypes || (other.autoType && other.autoType !== 'none' ? [other.autoType] : [])).filter(type => type==='sound' || !p.autoTypes.includes(type));
           delete other.autoType;
         });
         delete p.autoType;
@@ -349,7 +331,7 @@ Object.assign(window.CanvasStrip, {
     document.getElementById('toggle-strike').classList.toggle('active', !!p.strike);
     if (p.uppercase != null) this.setCapsButton(p.uppercase);
     this.updateColorWells();
-    if (updateSelected) this.applyUIStyleToSelected(false);
+    if (updateSelected) this.applyUIStyleToSelected();
   },
 
 

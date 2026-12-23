@@ -36,10 +36,18 @@ export function snapshot() {
 }
 
 export function restoreBackup(backup, cloud = false, onSuccess = () => {}) {
+    if (!backup || backup.format !== 'gokuraku-backup' || backup.version !== 1) throw new Error();
+    if (!confirm('Відновлення замінить поточні закладки, історію та налаштування даними з копії. Продовжити?')) return;
+    applySnapshot(backup.data, cloud);
+    onSuccess();
+    location.reload();
+}
+
+export function applySnapshot(data, cloud = true) {
     const fields = cloud ? [...keys, 'gokuSnowMode'] : keys;
-    if (backup.format !== 'gokuraku-backup' || backup.version !== 1 || !backup.data || typeof backup.data !== 'object' || Array.isArray(backup.data)) throw new Error();
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error();
     for (const key of fields) {
-        const value = backup.data[key];
+        const value = data[key];
         if (value !== null && typeof value !== 'string') throw new Error();
         if (value !== null && jsonKeys.has(key)) {
             const parsed = JSON.parse(value);
@@ -47,14 +55,11 @@ export function restoreBackup(backup, cloud = false, onSuccess = () => {}) {
             if (key === 'mangaBookmarks' && (!Array.isArray(parsed.categories) || !parsed.categories.every(c => c && typeof c.name === 'string' && Array.isArray(c.mangaIds)))) throw new Error();
         }
     }
-    if (!confirm('Відновлення замінить поточні закладки, історію та налаштування даними з копії. Продовжити?')) return;
     const previous = Object.fromEntries(fields.map(key => [key, localStorage.getItem(key)]));
     try {
-        for (const key of fields) backup.data[key] === null ? localStorage.removeItem(key) : localStorage.setItem(key, backup.data[key]);
+        for (const key of fields) data[key] === null ? localStorage.removeItem(key) : localStorage.setItem(key, data[key]);
     } catch (error) {
         for (const key of fields) previous[key] === null ? localStorage.removeItem(key) : localStorage.setItem(key, previous[key]);
         throw error;
     }
-    onSuccess();
-    location.reload();
 }

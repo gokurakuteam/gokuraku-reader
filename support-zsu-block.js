@@ -6,7 +6,7 @@ class SupportZSUBlock extends HTMLElement {
         this.slidesData = [
             {
                 title: "Повернись живим",
-                desc: "Фонд компетентної допомоги армії. Кожен ваш внесок наближає нашу перемогу.",
+                desc: "Фонд компетентної допомоги армії. Кожен твій внесок наближає нашу перемогу.",
                 url: "https://savelife.in.ua/",
                 image: "images/savelife_bg.webp"
             },
@@ -26,8 +26,13 @@ class SupportZSUBlock extends HTMLElement {
     }
 
     connectedCallback() {
+        this.currentSlide = 0;
         this.render();
         this.setupSlider();
+    }
+
+    disconnectedCallback() {
+        clearInterval(this.autoSlideInterval);
     }
 
     render() {
@@ -35,238 +40,132 @@ class SupportZSUBlock extends HTMLElement {
             <style>
                 :host {
                     display: block;
-                    box-sizing: border-box;
-                    --zsu-accent: #ffd700;
-                    --zsu-blue: #0057b7;
                     width: 100%;
-                    max-width: 1200px;
-                    margin: 0 auto;
-                    margin-bottom: 3rem;
+                    margin: 0 auto 3rem;
+                    font-family: var(--site-font);
                 }
-                
+
                 * { box-sizing: border-box; }
 
                 .carousel-wrapper {
+                    --inset: clamp(20px, 3vw, 40px);
                     position: relative;
-                    width: 100%;
-                    height: 450px;
-                    border-radius: 32px;
                     overflow: hidden;
-                    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
-                    border: 1px solid rgba(255, 255, 255, 0.1);
+                    border-radius: var(--radius-l);
+                    background: var(--card-background);
+                    color: var(--text-light);
                 }
 
-                .slides-container {
-                    width: 100%;
-                    height: 100%;
-                    position: relative;
-                }
-
+                .slides-container { display: grid; }
                 .slide {
-                    position: absolute;
-                    top: 0;
-                    left: 0;
-                    width: 100%;
-                    height: 100%;
-                    opacity: 0;
-                    transition: opacity 0.8s ease-in-out;
-                    z-index: 1;
+                    grid-area: 1 / 1;
+                    position: relative;
                     display: flex;
                     align-items: center;
-                    justify-content: center;
-                    text-align: center;
-                    pointer-events: none;
+                    min-height: 320px;
+                    opacity: 0;
+                    transition: opacity .45s ease;
                 }
-                
-                .slide.active {
-                    opacity: 1;
-                    z-index: 2;
-                    pointer-events: auto;
-                }
+                .slide.active { opacity: 1; z-index: 1; }
 
                 .slide-bg {
                     position: absolute;
-                    top: 0;
-                    left: 0;
-                    width: 100%;
-                    height: 100%;
-                    background-size: cover;
-                    background-position: center;
-                    z-index: -2;
-                    transform: scale(1.05);
-                    transition: transform 8s ease-out;
+                    inset: 0 0 0 30%;
+                    background: center / cover no-repeat;
                 }
-                
-                .slide.active .slide-bg {
-                    transform: scale(1);
-                }
-
-                .slide-overlay {
+                .slide-bg::after {
+                    content: "";
                     position: absolute;
-                    top: 0;
-                    left: 0;
-                    width: 100%;
-                    height: 100%;
-                    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.3) 50%, rgba(0,0,0,0.5) 100%);
-                    z-index: -1;
+                    inset: 0;
+                    background: linear-gradient(90deg, var(--card-background),
+                        color-mix(in srgb, var(--card-background) 90%, transparent) 28%,
+                        transparent 78%);
                 }
 
                 .slide-content {
                     position: relative;
-                    z-index: 10;
-                    max-width: 800px;
-                    padding: 2rem;
-                    transform: translateY(30px);
-                    opacity: 0;
-                    transition: all 0.8s cubic-bezier(0.2, 0, 0, 1);
-                    transition-delay: 0.1s;
+                    width: min(54%, 600px);
+                    padding: var(--inset);
                 }
-                
-                .slide.active .slide-content {
-                    transform: translateY(0);
-                    opacity: 1;
-                }
-
-                .slide-content h2 {
-                    color: white;
-                    font-size: 3.5rem;
+                h2 {
+                    margin: 0;
+                    font-size: clamp(1.8rem, 3.2vw, 2.75rem);
                     font-weight: 800;
-                    margin: 0 0 1rem 0;
-                    text-shadow: 0 4px 15px rgba(0,0,0,0.5);
-                    background: linear-gradient(45deg, #fff, var(--zsu-accent));
-                    -webkit-background-clip: text;
-                    -webkit-text-fill-color: transparent;
+                    letter-spacing: -.025em;
+                    line-height: 1.2;
+                    overflow-wrap: anywhere;
+                }
+                p {
+                    margin: 12px 0 24px;
+                    line-height: 1.55;
+                    color: var(--secondary-text);
                 }
 
-                .slide-content p {
-                    color: #f0f0f0;
-                    font-size: 1.25rem;
-                    line-height: 1.6;
-                    margin: 0 0 2.5rem 0;
-                    text-shadow: 0 2px 8px rgba(0,0,0,0.8);
-                }
-
-                .button-support {
-                    display: inline-block;
-                    background: rgba(255, 255, 255, 0.1);
-                    backdrop-filter: blur(10px);
-                    -webkit-backdrop-filter: blur(10px);
-                    border: 1px solid rgba(255, 255, 255, 0.3);
-                    color: white;
-                    padding: 1.2rem 2.5rem;
-                    border-radius: 100px;
-                    font-weight: 600;
-                    font-size: 1.1rem;
-                    text-decoration: none;
-                    text-align: center;
-                    transition: all 0.4s cubic-bezier(0.2, 0, 0, 1);
-                    position: relative;
-                    overflow: hidden;
-                }
-                
-                .button-support::before {
-                    content: '';
-                    position: absolute;
-                    top: 0;
-                    left: -100%;
-                    width: 100%;
-                    height: 100%;
-                    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
-                    transition: left 0.5s ease;
-                }
-
-                .button-support:hover {
-                    background: var(--zsu-accent);
-                    color: #000;
-                    border-color: var(--zsu-accent);
-                    box-shadow: 0 5px 20px rgba(255, 215, 0, 0.4);
-                    transform: translateY(-2px);
-                }
-                
-                .button-support:hover::before {
-                    left: 100%;
-                }
-
-                .nav-btn {
-                    position: absolute;
-                    top: 50%;
-                    transform: translateY(-50%);
-                    background: rgba(0,0,0,0.3);
-                    backdrop-filter: blur(8px);
-                    -webkit-backdrop-filter: blur(8px);
-                    border: 1px solid rgba(255,255,255,0.2);
-                    color: white;
-                    width: 50px;
-                    height: 50px;
-                    border-radius: 50%;
-                    display: flex;
+                button, .button-support {
+                    display: inline-flex;
                     align-items: center;
                     justify-content: center;
+                    border: 0;
+                    padding: 0;
+                    border-radius: var(--radius-full);
                     cursor: pointer;
-                    z-index: 10;
-                    transition: all 0.3s ease;
+                    transition: filter .2s;
                 }
-                
-                .nav-btn:hover {
-                    background: rgba(255,255,255,0.2);
-                    transform: translateY(-50%) scale(1.1);
-                    border-color: rgba(255,255,255,0.5);
+                .button-support {
+                    gap: 10px;
+                    min-height: 46px;
+                    padding: 0 22px;
+                    background: var(--accent-color);
+                    color: var(--on-accent-color);
+                    text-decoration: none;
+                    font-size: .95rem;
+                    font-weight: 700;
                 }
-                
-                .nav-btn.prev { left: 20px; }
-                .nav-btn.next { right: 20px; }
-                
-                .nav-btn svg {
-                    width: 28px;
-                    height: 28px;
-                }
+                button:hover, .button-support:hover { filter: brightness(1.12); }
+                svg { width: 22px; height: 22px; }
 
-                .dots {
+                .controls {
                     position: absolute;
-                    bottom: 24px;
-                    left: 50%;
-                    transform: translateX(-50%);
+                    right: var(--inset);
+                    bottom: var(--inset);
+                    z-index: 2;
                     display: flex;
-                    gap: 12px;
-                    z-index: 10;
+                    align-items: center;
+                    background: var(--control-surface);
+                    box-shadow: var(--control-edge);
+                    border-radius: var(--radius-full);
                 }
+                .nav-btn {
+                    width: 44px;
+                    height: 44px;
+                    background: transparent;
+                    color: var(--text-light);
+                }
+                .nav-btn:hover { background: var(--hover-state); }
+                .dots { display: flex; }
+                .dot { padding: 0 6px; height: 40px; background: transparent; }
+                .dot::before {
+                    content: "";
+                    width: 8px;
+                    height: 8px;
+                    border-radius: inherit;
+                    background: var(--border-color);
+                    transition: width .25s;
+                }
+                .dot.active::before { width: 24px; background: var(--accent-color); }
+                .dot:hover::before { background: var(--accent-color); }
 
-                .dot {
-                    width: 10px;
-                    height: 10px;
-                    border-radius: 50%;
-                    background: rgba(255,255,255,0.3);
-                    cursor: pointer;
-                    transition: all 0.3s cubic-bezier(0.2, 0, 0, 1);
+                @media (max-width: 700px) {
+                    .slide-bg { inset: 0 0 auto; height: 190px; }
+                    .slide-bg::after {
+                        background: linear-gradient(transparent 25%, var(--card-background));
+                    }
+                    .slide-content { width: 100%; padding: 150px var(--inset) 84px; }
+                    .slide { align-items: flex-start; }
+                    .controls { right: 50%; transform: translateX(50%); bottom: 20px; }
                 }
-                
-                .dot:hover {
-                    background: rgba(255,255,255,0.8);
-                }
-                
-                .dot.active {
-                    background: var(--zsu-accent);
-                    transform: scale(1.4);
-                    box-shadow: 0 0 10px rgba(255,215,0,0.5);
-                }
-
-                @media (max-width: 768px) {
-                    .carousel-wrapper {
-                        height: 380px;
-                        border-radius: 24px;
-                    }
-                    .slide-content h2 {
-                        font-size: 2.2rem;
-                    }
-                    .slide-content p {
-                        font-size: 1rem;
-                    }
-                    .nav-btn {
-                        width: 40px;
-                        height: 40px;
-                    }
-                    .nav-btn.prev { left: 10px; }
-                    .nav-btn.next { right: 10px; }
+                @media (prefers-reduced-motion: reduce) {
+                    .slide, .dot::before { transition: none; }
                 }
             </style>
             
@@ -275,27 +174,29 @@ class SupportZSUBlock extends HTMLElement {
                     ${this.slidesData.map((slide, index) => `
                         <div class="slide ${index === 0 ? 'active' : ''}">
                             <div class="slide-bg" style="background-image: url('${slide.image}')"></div>
-                            <div class="slide-overlay"></div>
                             <div class="slide-content">
                                 <h2>${slide.title}</h2>
                                 <p>${slide.desc}</p>
-                                <a href="${slide.url}" target="_blank" rel="noopener noreferrer" class="button-support">Задонатити</a>
+                                <a href="${slide.url}" target="_blank" rel="noopener noreferrer" class="button-support">Задонатити
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 18 18 6M6 6h12v12"/></svg>
+                                </a>
                             </div>
                         </div>
                     `).join('')}
                 </div>
                 
-                <button class="nav-btn prev" aria-label="Previous">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                </button>
-                <button class="nav-btn next" aria-label="Next">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
-                
-                <div class="dots">
-                    ${this.slidesData.map((_, index) => `
-                        <span class="dot ${index === 0 ? 'active' : ''}" data-index="${index}"></span>
-                    `).join('')}
+                <div class="controls">
+                    <button class="nav-btn prev" aria-label="Попередній фонд">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <div class="dots">
+                        ${this.slidesData.map((_, index) => `
+                            <button aria-label="${this.slidesData[index].title}" class="dot ${index === 0 ? 'active' : ''}" data-index="${index}"></button>
+                        `).join('')}
+                    </div>
+                    <button class="nav-btn next" aria-label="Наступний фонд">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
                 </div>
             </div>
         `;
@@ -304,9 +205,17 @@ class SupportZSUBlock extends HTMLElement {
     setupSlider() {
         this.slides = this.shadowRoot.querySelectorAll('.slide');
         this.dots = this.shadowRoot.querySelectorAll('.dot');
+        this.goToSlide(0);
         const prevBtn = this.shadowRoot.querySelector('.prev');
         const nextBtn = this.shadowRoot.querySelector('.next');
         
+        this.shadowRoot.onkeydown = event => {
+            if (!matchMedia('(min-width:769px) and (hover:hover) and (pointer:fine)').matches) return;
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                event.preventDefault();
+                this.goToSlide(this.currentSlide + (event.key === 'ArrowLeft' ? -1 : 1));
+            }
+        };
         prevBtn.addEventListener('click', () => this.goToSlide(this.currentSlide - 1));
         nextBtn.addEventListener('click', () => this.goToSlide(this.currentSlide + 1));
         
@@ -316,23 +225,28 @@ class SupportZSUBlock extends HTMLElement {
             });
         });
 
-        this.autoSlideInterval = setInterval(() => this.goToSlide(this.currentSlide + 1), 6000);
-
         const wrapper = this.shadowRoot.querySelector('.carousel-wrapper');
-        wrapper.addEventListener('mouseenter', () => clearInterval(this.autoSlideInterval));
-        wrapper.addEventListener('mouseleave', () => {
-            this.autoSlideInterval = setInterval(() => this.goToSlide(this.currentSlide + 1), 6000);
-        });
+        const updateTimer = () => {
+            clearInterval(this.autoSlideInterval);
+            if (!wrapper.matches(':hover, :focus-within') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                this.autoSlideInterval = setInterval(() => this.goToSlide(this.currentSlide + 1), 6000);
+            }
+        };
+        for (const event of ['mouseenter', 'mouseleave', 'focusin', 'focusout']) {
+            wrapper.addEventListener(event, updateTimer);
+        }
+        updateTimer();
     }
 
     goToSlide(index) {
-        this.slides[this.currentSlide].classList.remove('active');
-        this.dots[this.currentSlide].classList.remove('active');
-        
         this.currentSlide = (index + this.slidesData.length) % this.slidesData.length;
-        
-        this.slides[this.currentSlide].classList.add('active');
-        this.dots[this.currentSlide].classList.add('active');
+        this.slides.forEach((slide, i) => {
+            const active = i === this.currentSlide;
+            slide.inert = !active;
+            slide.classList.toggle('active', active);
+            this.dots[i].classList.toggle('active', active);
+            this.dots[i].setAttribute('aria-current', String(active));
+        });
     }
 }
 

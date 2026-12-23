@@ -587,8 +587,8 @@ export function initClicker() {
             if (panel === btn.dataset.panel) return;
             panel = btn.dataset.panel;
             shop();
-            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                stock.animate([
+            if (!motion.matches) {
+                stock.animate(motion.light ? [{ opacity: .5 }, { opacity: 1 }] : [
                     { opacity: 0, transform: 'translateY(6px)' },
                     { opacity: 1, transform: 'translateY(0)' },
                 ], { duration: 200, easing: 'ease-out' });

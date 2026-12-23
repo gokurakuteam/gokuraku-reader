@@ -30,7 +30,6 @@ window.CanvasStrip = {
 
     this.renderFontPicker();
     this.updateColorWells();
-    this.renderRecentSwatches();
     this.renderPresets();
     this.updateHotkeyLabels();
     this.refreshIcons();

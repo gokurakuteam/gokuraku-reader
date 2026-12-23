@@ -1,0 +1,683 @@
+.reading-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--text-light);
+    font-size: 0.875rem;
+}
+.chapter-tools,
+.collection-tools {
+    margin: 1rem 0;
+}
+.reading-tools :is(input:not([type='checkbox']), select, button),
+.collection-sort summary,
+.reading-dialog button,
+.reading-rail button,
+.cover-zoom {
+    font: 600 0.85rem var(--site-font);
+    background: var(--card-background);
+    color: var(--text-light);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    padding: 0.7rem 1rem;
+    max-width: 100%;
+}
+.reading-tools button,
+.reading-dialog button,
+.reading-rail button,
+.cover-zoom {
+    cursor: pointer;
+    color: var(--accent-color);
+}
+.collection-sort {
+    position: relative;
+}
+.collection-sort summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    cursor: pointer;
+    list-style: none;
+}
+.collection-sort summary::-webkit-details-marker {
+    display: none;
+}
+.collection-sort summary::after {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+.collection-sort[open] summary::after {
+    transform: translateY(2px) rotate(225deg);
+}
+.collection-sort > div {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 100%;
+    width: max-content;
+    box-sizing: border-box;
+    padding: 5px;
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    box-shadow: 0 8px 24px #0004;
+}
+.reading-tools .collection-sort button {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    border: 0;
+    border-radius: 13px;
+    padding: 0.75rem;
+    color: var(--text-light);
+}
+.reading-tools .collection-sort button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+    background: color-mix(in srgb, var(--accent-color) 14%, transparent);
+}
+.collection-sort button::after {
+    content: "✓";
+    color: var(--accent-color);
+    visibility: hidden;
+}
+.collection-sort button[aria-pressed="true"]::after {
+    visibility: visible;
+}
+.chapter-tools input:first-child:not([type='checkbox']) {
+    width: 9rem;
+}
+.reading-tools input[type='checkbox'],
+.reading-progress {
+    accent-color: var(--accent-color);
+}
+.reading-tools [hidden],
+.chapter-list li[hidden],
+.history-row[hidden],
+manga-card[hidden] {
+    display: none !important;
+}
+.chapter-list li.reading-current,
+.chapter-list li:focus-within,
+.choosing .picked {
+    outline: 2px solid var(--accent-color);
+    outline-offset: -2px;
+    opacity: 1;
+}
+.reading-current small {
+    color: var(--accent-color);
+    font-weight: 600;
+}
+.choosing manga-card {
+    position: relative;
+    border-radius: 20px;
+    cursor: pointer;
+}
+.choosing manga-card::after {
+    content: '○';
+    position: absolute;
+    inset: 8px 8px auto auto;
+    padding: 6px 10px;
+    border-radius: 50%;
+    background: var(--card-background);
+    pointer-events: none;
+}
+.choosing .picked::after {
+    content: '✓';
+    background: var(--accent-color);
+    color: var(--on-accent-color);
+}
+.search-all .category-content:has(manga-card:not([hidden])) {
+    display: block !important;
+    margin-bottom: 1rem;
+}
+.search-all .category-content:not(:has(manga-card:not([hidden]))) {
+    display: none !important;
+}
+.reading-dialog {
+    width: min(28rem, 90vw);
+    max-height: 85dvh;
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    padding: 1rem;
+    background: var(--card-background);
+    color: var(--text-light);
+    box-sizing: border-box;
+    overflow: auto;
+}
+.reading-dialog::backdrop {
+    background: #080712bf;
+}
+.reading-dialog a {
+    display: block;
+    padding: 0.8rem;
+    color: inherit;
+    border-radius: 12px;
+}
+.reading-dialog a:is([aria-current], :hover),
+.reading-tools button:hover,
+.reading-rail button:hover {
+    background: var(--accent-color);
+    color: var(--on-accent-color);
+}
+body:has(.reading-dialog[open]) {
+    overflow: hidden;
+}
+.cover-preview[open] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: none;
+    max-height: none;
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+}
+.cover-preview img {
+    min-height: 0;
+    flex: 1;
+    object-fit: contain;
+    width: 100%;
+}
+.cover-preview .reading-tools {
+    justify-content: center;
+}
+.title-cover img {
+    cursor: zoom-in;
+}
+.cover-item {
+    position: relative;
+}
+.cover-item .cover-zoom {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 3;
+    font-size: 1.2rem;
+    padding: 0.45rem 0.7rem;
+}
+.reading-progress {
+    position: fixed;
+    inset: 0 0 auto;
+    width: 100%;
+    height: 4px;
+    appearance: none;
+    background: var(--border-color);
+    z-index: 110;
+    pointer-events: none;
+    border: 0;
+}
+.reading-progress::-webkit-progress-bar {
+    background: transparent;
+}
+.reading-progress::-moz-progress-bar {
+    background: var(--accent-color);
+    border-radius: 0 4px 4px 0;
+}
+.reading-progress::-webkit-progress-value {
+    border-radius: 0 4px 4px 0;
+    background: var(--accent-color);
+}
+.reading-rail {
+    display: none;
+}
+@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+    :focus-visible {
+        outline: 3px solid var(--accent-color) !important;
+        outline-offset: 3px;
+    }
+    main:has(.catalog-page, .hero-showcase, #bookmarks),
+    .catalog-page,
+    .footer-grid {
+        max-width: clamp(1200px, 84vw, 1560px);
+        box-sizing: border-box;
+    }
+    .chapter-list .list-header {
+        position: sticky;
+        top: 5rem;
+        z-index: 5;
+        background: var(--card-background);
+        border-radius: 18px;
+        padding: 0.65rem;
+    }
+    .chapter-actions button[title]::after {
+        content: attr(title);
+        font: 500 0.75rem var(--site-font);
+    }
+    .chapter-actions button[title] {
+        width: auto;
+        display: inline-flex;
+        gap: 0.4rem;
+        padding: 0.6rem;
+    }
+    .reading-quiet :is(.reader-header, .reading-rail, .reading-progress) {
+        visibility: hidden;
+    }
+    .reading-rail {
+        display: flex;
+        position: fixed;
+        left: 1rem;
+        top: 45%;
+        flex-direction: column;
+        gap: 0.4rem;
+        z-index: 101;
+        opacity: 0.5;
+    }
+    .reading-rail:is(:hover, :focus-within) {
+        opacity: 1;
+    }
+    .reading-rail button {
+        font-size: 1.1rem;
+    }
+    #modal-overlay {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        border: 0;
+        color: inherit;
+    }
+    #modal-overlay .qv-window {
+        overflow: auto;
+    }
+    @media (min-width: 1340px) {
+        .chapter-actions button[title] {
+            border-radius: 12px;
+        }
+    }
+    @media (max-width: 1339px) {
+        .reading-rail,
+        .chapter-actions button[title]::after {
+            display: none;
+        }
+    }
+}
+@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+    body:has(.custom-dialog-overlay, .library-menu) {
+        overflow: hidden;
+    }
+    .custom-dialog,
+    .library-menu {
+        max-height: 85dvh;
+        overflow: auto;
+    }
+}
+.updates-list li:has(.update-actions) {
+    position: relative;
+}
+.updates-list .update-actions {
+    position: absolute;
+    right: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    visibility: hidden;
+    z-index: 3;
+    gap: 4px;
+}
+.updates-list li:is(:hover, :focus-within) .update-actions {
+    visibility: visible;
+}
+.updates .update-list li .update-actions :is(a, button) {
+    display: grid;
+    place-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-color);
+    box-shadow: none;
+    min-height: 0;
+    width: 40px;
+    height: 40px;
+    box-sizing: border-box;
+    background: var(--card-background);
+    color: var(--accent-color);
+    border-radius: 50%;
+    padding: 0;
+}
+.updates .update-list li .update-actions a::before {
+    display: none;
+}
+@media (min-width: 769px) and (hover: hover) and (pointer: fine) {
+    .updates-list li:is(:hover, :focus-within) .update-time {
+        visibility: hidden;
+    }
+}
+.quiet-hint {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    translate: -50%;
+    background: var(--card-background);
+    padding: 1rem;
+    border-radius: 20px;
+    z-index: 102;
+}
+
+.chapter-tools > label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: var(--card-background);
+    font-weight: 600;
+    cursor: pointer;
+}
+.chapter-tools > label:has(:checked) {
+    border-color: var(--accent-color);
+    background: color-mix(in srgb, var(--accent-color) 12%, var(--card-background));
+}
+.chapter-tools input[type='checkbox'] {
+    appearance: none;
+    order: 1;
+    flex: none;
+    box-sizing: border-box;
+    width: 38px;
+    height: 22px;
+    margin: 0;
+    padding: 3px;
+    border: 0;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--text-light) 25%, var(--card-background));
+    cursor: pointer;
+}
+.chapter-tools input[type='checkbox']::before {
+    content: '';
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--text-light);
+}
+.chapter-tools input:checked {
+    background: var(--accent-color);
+}
+.chapter-tools input:checked::before {
+    transform: translateX(16px);
+    background: var(--card-background);
+}
+.chapter-tools input:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 3px;
+}
+.chapter-tools small:empty {
+    display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .chapter-tools input[type='checkbox']::before {
+        transition: transform 160ms ease;
+    }
+}
+@media (max-width: 600px) {
+    .chapter-tools > input:first-child:not([type='checkbox']) {
+        flex: 1 1 7rem;
+        min-width: 0;
+        font-size: 1rem;
+    }
+    .chapter-tools > :is(input, button) {
+        min-height: 44px;
+    }
+    .chapter-tools > label {
+        flex-basis: 100%;
+    }
+}
+.updates .update-list li .update-actions :is(a, button):is(:hover, :focus-visible) {
+    background: var(--accent-color);
+    color: var(--card-background);
+    transform: none;
+}
+@media (max-width: 768px), (hover: none), (pointer: coarse) {
+    .updates-list .update-actions {
+        display: none;
+    }
+}
+
+.reading-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: -1rem;
+    z-index: 1;
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--card-background);
+    padding: .8rem 0 .8rem .75rem;
+    margin: -1rem 0 .5rem;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 1.15rem;
+}
+.reading-heading button,
+.reading-rail button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--text-light);
+}
+.reading-heading button:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.reading-dialog > a {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-height: 46px;
+    box-sizing: border-box;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 5rem;
+}
+.reading-dialog > a:hover:not([aria-current]) {
+    background: color-mix(in srgb, var(--accent-color) 12%, transparent);
+    color: var(--text-light);
+}
+.reading-dialog > a[aria-current] {
+    font-weight: 650;
+}
+.reading-dialog > a[aria-current]::after {
+    content: '✓';
+    margin-left: auto;
+}
+.reading-rail {
+    padding: 5px;
+    border-radius: 28px;
+    background: var(--card-background);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 6px 22px #0003;
+    opacity: .9;
+}
+.reading-rail button {
+    border: 0;
+}
+.collection-tools > input[type='search'] {
+    flex: 1 1 13rem;
+    min-width: 0;
+    padding-left: 2.65rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d8993' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: .9rem center;
+    background-size: 19px;
+}
+.collection-sort {
+    flex: 0 1 auto;
+}
+.reading-tools > input:not([type='checkbox']),
+.collection-sort summary,
+.chapter-tools > button,
+.chapter-tools > label {
+    box-sizing: border-box;
+    min-height: 44px;
+    border-radius: 14px;
+}
+.chapter-tools > button {
+    background: var(--accent-color);
+    color: var(--on-accent-color);
+    border-color: transparent;
+}
+.chapter-tools > button:hover {
+    filter: brightness(1.08);
+}
+.reading-tools input:focus,
+.collection-sort[open] summary,
+.chapter-tools > label:hover {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 14%, transparent);
+}
+@media (max-width: 480px) {
+    .collection-sort, .collection-sort > div {
+        width: 100%;
+    }
+    .collection-tools > input[type='search'] {
+        font-size: 1rem;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .reading-dialog[open], .collection-sort[open] > div {
+        animation: reading-enter 180ms ease-out;
+    }
+    .reading-tools :is(input, button, summary, label),
+    .reading-dialog :is(a, button),
+    .reading-rail button,
+    .reader-header-circle svg,
+    .collection-sort summary::after {
+        transition: background-color 160ms, color 160ms, border-color 160ms, box-shadow 160ms,
+            transform 180ms, scale 120ms, filter 160ms;
+    }
+    :is(.reading-tools, .reading-dialog, .reading-rail) button:active,
+    .reader-header-circle:active svg {
+        scale: .94;
+    }
+}
+@keyframes reading-enter {
+    from { opacity: 0; translate: 0 8px; }
+    to { opacity: 1; translate: 0 0; }
+}
+
+.reading-dialog.shortcut-dialog {
+    width: min(29rem, 92vw);
+    padding: 0 1.25rem 1rem;
+    box-shadow: 0 18px 64px rgb(0 0 0 / 28%);
+}
+.shortcut-dialog .reading-heading {
+    position: sticky;
+    top: 0;
+    background: var(--card-background);
+    padding: .8rem 0;
+    margin: 0;
+    font-size: 1.15rem;
+}
+.shortcut-dialog .reading-heading button:hover {
+    background: var(--hover-state);
+}
+.shortcut-dialog h3 {
+    margin: 1.1rem 0 .45rem;
+    font: 700 .76rem var(--site-font);
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--accent-color);
+}
+.shortcut-dialog dl {
+    margin: 0;
+    font: 500 .9rem/1.4 var(--site-font);
+}
+.shortcut-dialog dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .34rem 0;
+}
+.shortcut-dialog dd {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    margin: 0;
+    color: var(--secondary-text);
+}
+.shortcut-dialog kbd {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: 2rem;
+    min-height: 1.85rem;
+    padding: .18rem .55rem;
+    border: 1px solid var(--border-color);
+    border-bottom-width: 3px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--text-light) 7%, var(--card-background));
+    color: var(--text-light);
+    font: 600 .84rem var(--site-font);
+}
+
+.reading-dock { display: contents; }
+.reading-dock > span { display: none; }
+
+@media (max-width: 768px), (pointer: coarse) and (max-height: 480px) {
+    .reading-dock {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 95;
+        display: flex;
+        align-items: center;
+        margin-inline: auto;
+        width: 100%;
+        box-sizing: border-box;
+        pointer-events: none;
+        padding: 0;
+        border-radius: 0;
+        background: transparent;
+        transition: bottom .32s ease, width .32s ease, padding .32s ease,
+            background-color .24s, border-radius .24s, box-shadow .24s;
+    }
+    .reading-dock .reading-progress {
+        position: static;
+        display: block;
+        flex: 1;
+        min-width: 0;
+        width: 0;
+        height: 4px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: color-mix(in srgb, var(--text-light) 20%, var(--card-background));
+        transition: height .25s;
+    }
+    .reading-dock > span {
+        position: absolute;
+        right: 16px;
+        display: block;
+        width: 0;
+        overflow: hidden;
+        opacity: 0;
+        color: var(--accent-color);
+        text-align: right;
+        font: 700 .88rem/1.3 var(--site-font);
+        font-variant-numeric: tabular-nums;
+        transition: width .25s, opacity .2s;
+    }
+    .reader-header.progress-open ~ .reading-dock {
+        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 70px);
+        width: min(80%, 360px);
+        padding: 17px 72px 17px 16px;
+        border-radius: 32px;
+        background: color-mix(in srgb, var(--card-background) 94%, transparent);
+        backdrop-filter: blur(16px);
+        box-shadow: inset 0 0 0 1px var(--border-color), 0 6px 24px rgb(0 0 0 / 24%);
+    }
+    .progress-open ~ .reading-dock .reading-progress { height: 7px; }
+    .progress-open ~ .reading-dock > span { width: 3.6rem; opacity: 1; }
+    @media (prefers-reduced-motion: reduce) {
+        .reading-dock, .reading-dock > span, .reading-dock .reading-progress { transition: none; }
+    }
+}

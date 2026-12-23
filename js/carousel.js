@@ -230,6 +230,12 @@ export async function setupDynamicCarousel() {
             updatePlayback();
             resetTimer();
         };
+        hero.onkeydown=e=>{
+            if(!matchMedia('(hover:hover) and (pointer:fine) and (min-width:769px)').matches || !['ArrowLeft','ArrowRight'].includes(e.key))return;
+            e.preventDefault();
+            switchSlide(currentHeroIndex+(e.key==='ArrowRight'?1:-1));
+            resetTimer();
+        };
         hero.onmouseenter = hero.onmouseleave = resetTimer;
         hero.onfocusin = resetTimer;
         hero.onfocusout = () => queueMicrotask(resetTimer);
@@ -241,7 +247,7 @@ export async function setupDynamicCarousel() {
         console.error('Failed to load hero carousel data:', error);
         const container = document.querySelector('.hero-slides-container');
         if (container) {
-            container.innerHTML = '<p class="error-message" style="padding: 2rem; color: var(--secondary-text); text-align: center;">Не вдалося завантажити цікавинки. Спробуйте оновити сторінку.</p>';
+            container.innerHTML = '<p class="error-message" style="padding: 2rem; color: var(--secondary-text); text-align: center;">Не вдалося завантажити цікавинки. Спробуй оновити сторінку.</p>';
         }
     }
 }

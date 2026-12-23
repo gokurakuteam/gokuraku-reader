@@ -2,6 +2,7 @@
    GOKURAKU TOOLS - SCAN COMPRESSOR (СТИСПАЧ СКАНІВ) (compressor.js)
    ========================================================================== */
 
+import { desktopFiles, reorderFile } from './tools-common.js';
 import { formatBytes, yieldToMain, loadImage, canvasToBlob, extractZipEntries, openDownloadModal } from './tools-common.js';
 
 let selectedFiles = [];
@@ -31,6 +32,7 @@ export function initCompressor() {
     const formatSelect = document.getElementById('comp-opt-format');
 
     if (!dropzone) return;
+    desktopFiles(dropzone,handleFiles);
 
     // Check AVIF support and update format dropdown label
     const avifOption = formatSelect ? formatSelect.querySelector('option[value="avif"]') : null;
@@ -163,6 +165,7 @@ function updateFileListUI() {
                 </div>
                 <span class="file-size-badge">${formatBytes(file.size)}</span>
             `;
+            reorderFile(el,file,selectedFiles,updateFileListUI);
             fileList.appendChild(el);
         });
 

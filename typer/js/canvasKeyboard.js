@@ -87,6 +87,7 @@ Object.assign(window.CanvasStrip, {
     } else if (action === 'duplicate') {
       const clone = JSON.parse(JSON.stringify({ ...item, pngImg: undefined }));
       clone.id = AppState.uid();
+      delete clone.soundSource;
       clone.x += 25;
       clone.y += 25;
       if (item.pngImg) clone.pngImg = item.pngImg;
@@ -94,6 +95,7 @@ Object.assign(window.CanvasStrip, {
       AppState.selectedId = clone.id;
     } else if (action === 'delete') {
       AppState.items = AppState.items.filter(i => i.id !== item.id);
+      if(item.soundSource) this.updateTranslationSelection(false);
       AppState.selectedId = null;
     }
     this.syncUIFromSelection();
@@ -146,6 +148,15 @@ Object.assign(window.CanvasStrip, {
         return;
       }
 
+      if(e.code==='Escape' && SoundShape.enabled(AppState.getSelectedItem()) && !this.dragState) {
+        SoundShape.editing=null;this.syncEffects();this.requestRender();return;
+      }
+      if(e.code==='Escape' && AppState.activeTool==='text') {
+        if(this.dragState?.mode==='sound') this.dragState=null;
+        this.setTool('pointer');
+        this.requestRender();
+        return;
+      }
       if (e.code==='Escape' && ['mask','brush'].includes(AppState.activeTool) && !this.dragState) {
         this.setTool('pointer');
         return;
@@ -188,7 +199,6 @@ Object.assign(window.CanvasStrip, {
       else if (matchHk(AppState.hotkeys.toolBubble)) this.setTool('bubble');
       else if (matchHk(AppState.hotkeys.toolText)) this.setTool('text');
       else if (matchHk(AppState.hotkeys.toolEyedropper)) this.setTool('eyedropper');
-      else if (matchHk(AppState.hotkeys.toolEraser)) this.setTool('eraser');
       else if (matchHk(AppState.hotkeys.peekOrig)) {
         AppState.holdOriginal = true;
         this.updateOriginalView();

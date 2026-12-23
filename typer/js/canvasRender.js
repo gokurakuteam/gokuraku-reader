@@ -154,16 +154,41 @@ Object.assign(window.CanvasStrip, {
 
       const editing = this.editingItem === item;
       const textItem = editing ? { ...item, ...this.inlineTextChanges() } : item;
-      if (textItem.lines?.length) this.renderStyledText(ctx, textItem);
+      const letters=isSelected && !editing && SoundShape.enabled(item);
+      if(letters) {
+        this.paintText(ctx,item);
+        SoundShape.handles(ctx,item,cam.scale);
+      } else if (textItem.lines?.length) this.renderStyledText(ctx, textItem, editing);
       if (editing) this.renderInlineSelection(ctx, textItem, cam.scale);
 
-      if (isSelected && this.editingItem?.id !== item.id) {
+      if (isSelected && !letters && this.editingItem?.id !== item.id) {
         this.renderSelectionHandles(ctx, item.w, item.h, cam.scale);
+        const layer=SoundFX.active(item);
+        if(layer && !layer.off) {
+          ctx.save();
+          ctx.translate(item.w/2,-item.h/2-26/cam.scale);
+          ctx.rotate(Math.PI/4);
+          ctx.fillStyle='#ffcb62';
+          const r=6/cam.scale;
+          ctx.fillRect(-r,-r,2*r,2*r); ctx.strokeRect(-r,-r,2*r,2*r);
+          ctx.restore();
+        }
       }
 
       ctx.restore();
     }
 
+    if(this.dragState?.mode==='sound') {
+      const {start,end}=this.dragState;
+      ctx.strokeStyle='#8055e6';ctx.lineWidth=3/cam.scale;
+      ctx.beginPath();ctx.moveTo(start.x,start.y);
+      if(this.dragState.shape==='straight') ctx.lineTo(end.x,end.y);
+      else for(const p of this.dragState.points) ctx.lineTo(p.x,p.y);
+      if(this.dragState.shape==='fill') {
+        ctx.closePath();ctx.fillStyle='#8055e62a';ctx.fill();
+      }
+      ctx.stroke();
+    }
     if (brushPreview) this.drawBrushPreview(ctx, brushPreview);
 
     // 3. Лінія магнітного снапу по центру
@@ -182,6 +207,7 @@ Object.assign(window.CanvasStrip, {
   },
 
   paintText(ctx, item) {
+    if(item.soundShape) return SoundShape.paint(ctx,item);
     const st = item.style || {};
     const fontSize = st.fontSize || 42;
     const lh = fontSize * Math.max(1.1, st.lineHeight || 1.2);
@@ -211,17 +237,11 @@ Object.assign(window.CanvasStrip, {
       ctx.shadowBlur = 0;
     }
 
-    if (st.useGradient) {
-      const rad=(st.gradientAngle??90)*Math.PI/180;
-      const dx=Math.cos(rad),dy=Math.sin(rad);
-      const half=(Math.abs(dx)*Math.max(...placements.map(p=>p.width))+Math.abs(dy)*totalH)/2;
-      const grad = ctx.createLinearGradient(-dx*half,-dy*half,dx*half,dy*half);
-      grad.addColorStop(0, st.fillColor || '#000000');
-      grad.addColorStop(1, st.gradColor2 || '#ff0055');
-      ctx.fillStyle = grad;
-    } else {
-      ctx.fillStyle = st.fillColor || '#000000';
-    }
+    const width=Math.max(...placements.map(p=>p.width));
+    ctx.fillStyle=st.useGradient ? SoundFX.gradient(ctx,width,totalH,st.fillColor||'#000000',
+      st.gradColor2||'#ff0055',st.gradientAngle,st.fillMid) : st.fillColor||'#000000';
+    ctx.strokeStyle=st.strokeColor2 ? SoundFX.gradient(ctx,width,totalH,st.strokeColor||'#ffffff',
+      st.strokeColor2,st.strokeAngle,st.strokeMid) : st.strokeColor||'#ffffff';
 
     for (let i = 0; i < lines.length; i++) {
       const line = placements[i].text;
@@ -233,7 +253,6 @@ Object.assign(window.CanvasStrip, {
       const segments = runs || [{ text: line, x: 0, font: TextEngine.font(item, fontSize),
         underline: st.underline, strike: st.strike }];
       if (st.strokeWidth > 0) {
-        ctx.strokeStyle = st.strokeColor || '#ffffff';
         ctx.lineWidth = st.strokeRelative ? st.strokeWidth * fontSize / 100 : st.strokeWidth;
         for (const run of segments) {
           ctx.font = run.font;
@@ -264,6 +283,7 @@ Object.assign(window.CanvasStrip, {
 
   renderInlineSelection(ctx, item, scale) {
     const ed = this.inlineEditor;
+    if(item.soundShape && ed.value) return SoundShape.selection(ctx,item,scale,ed);
     const lines = ed.value.split('\n');
     const size = item.style.fontSize || 42;
     const rows = TextEngine.placements(ctx, item, lines, size);
@@ -342,6 +362,9 @@ Object.assign(window.CanvasStrip, {
         return { item: sel, handle: 'rotate' };
       }
 
+      const layer=SoundFX.active(sel);
+      if(layer && !layer.off && Math.hypot(local.x-hw,local.y+hh+rotDist)<=tol)
+        return {item:sel,handle:'strength'};
       const handles = [
         ['nw', -hw, -hh], ['n', 0, -hh], ['ne', hw, -hh],
         ['w', -hw, 0],                   ['e', hw, 0],
@@ -352,6 +375,9 @@ Object.assign(window.CanvasStrip, {
           return { item: sel, handle: name };
         }
       }
+      const outside=Math.max(Math.abs(local.x)-hw,Math.abs(local.y)-hh);
+      if((sel.type==='text'||sel.soundShape) && outside>0 && outside<19/scale)
+        return {item:sel,handle:'rotate'};
     }
 
     for (let i = AppState.items.length - 1; i >= 0; i--) {

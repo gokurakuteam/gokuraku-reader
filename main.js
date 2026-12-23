@@ -1,7 +1,7 @@
 import { initCloud } from "./js/cloud.js";
 import { loadMangaData } from './data-manager.js';
 import { AppHeader, MangaCard } from './js/components.js';
-import { handleNavigation } from './js/router.js';
+import { handleNavigation } from './js/router.js?v=43';
 import { initTheme } from './js/theme.js';
 
 import { initSnow } from './js/snow.js';
@@ -27,6 +27,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 
+    // Lazy images may finish well after their parent list has appeared.
+    document.querySelector('main').addEventListener('load', ({ target }) => {
+        if (target.matches('img:is(.history-card-cover, .leader-cover, .cover-item img, .update-list img, .hm-card img)')) {
+            target.classList.add('cover-ready');
+        }
+    }, true);
+
     window.addEventListener('hashchange', handleNavigation);
     await handleNavigation();
 
@@ -43,6 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const logoLink = appHeader.shadowRoot.querySelector('.logo');
         if (logoLink) {
             logoLink.addEventListener('click', (e) => {
+                if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
                 const currentHash = window.location.hash.substring(1);
                 if (!currentHash || currentHash.startsWith('home')) {
                     e.preventDefault();
@@ -53,6 +61,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         appHeader.shadowRoot.querySelectorAll('nav a').forEach(link => {
             link.addEventListener('click', (e) => {
+                if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
                 const page = e.currentTarget.dataset.page;
                 if (window.location.hash.substring(1).startsWith(page)) {
                      e.preventDefault();

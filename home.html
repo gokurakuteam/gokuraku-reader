@@ -1,9 +1,11 @@
 <!-- Мобільний рядок пошуку на початку головної сторінки -->
 <div class="mobile-search-banner">
-    <div class="search-box">
-        <i data-lucide="search" style="width: 18px; height: 18px; color: var(--secondary-text);"></i>
-        <input type="text" placeholder="Швидкий пошук тайтлів, авторів..." id="mobile-home-search">
-    </div>
+    <form class="search-box" role="search">
+        <button type="submit" aria-label="Шукати">
+            <i data-lucide="search" style="width: 18px; height: 18px; color: var(--secondary-text);"></i>
+        </button>
+        <input type="search" enterkeyhint="search" aria-label="Швидкий пошук" placeholder="Швидкий пошук тайтлів, авторів..." id="mobile-home-search">
+    </form>
 </div>
 
 <!-- 1. HERO SHOWCASE («Рекомендуємо») -->

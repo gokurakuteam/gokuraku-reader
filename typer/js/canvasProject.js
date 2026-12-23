@@ -221,6 +221,9 @@ Object.assign(window.CanvasStrip, {
     const validStyle = style => record(style) &&
       optionalNumbers(style, ['fontSize', 'lineHeight', 'strokeWidth', 'textBlur', 'glowBlur','gradientAngle']) &&
       optionalStrings(style, ['fontFamily', 'textAlign', 'fillColor', 'gradColor2', 'strokeColor', 'glowColor']) &&
+      (style.strokeColor2==null || /^#[0-9a-f]{6}$/i.test(style.strokeColor2)) &&
+      optionalNumbers(style,['strokeAngle']) &&
+      ['strokeMid','fillMid'].every(k=>style[k]==null || Number.isFinite(style[k]) && style[k]>=5 && style[k]<=95) &&
       (!style.useGradient || [style.fillColor, style.gradColor2].every(color =>
         !color || CSS.supports('color', color)));
 
@@ -251,14 +254,16 @@ Object.assign(window.CanvasStrip, {
               ['bold', 'italic', 'underline', 'strike', 'uppercase'].includes(key) && typeof value === 'boolean')))) &&
         (item.lines === undefined || (Array.isArray(item.lines) && item.lines.every(line => typeof line === 'string'))) &&
         (item.type !== 'png' || image(item.pngDataUrl)), 'Некоректний об’єкт або посилання на сторінку.');
+      if(item.soundShape!=null) check(SoundShape.valid(item.soundShape),'Некоректна форма напису.');
       if (item.mask != null) {
         const points = a => Array.isArray(a) && a.length && a.every(p=>Array.isArray(p) && p.length===2 && p.every(Number.isFinite));
-        check((!item.mask.polygon || points(item.mask.polygon)) && Array.isArray(item.mask.strokes) &&
+        const alpha=item.mask.transparency;
+        check((alpha===undefined || Number.isFinite(alpha)&&alpha>=0&&alpha<=100) && (!item.mask.polygon || points(item.mask.polygon)) && Array.isArray(item.mask.strokes) &&
           item.mask.strokes.every(s=>positive(s.size) && points(s.points)), 'Пошкоджена маска тексту.');
       }
       if (item.effects != null) {
         const fx = item.effects;
-        check(record(fx) && optionalStrings(fx,['warp']) &&
+        check(record(fx) && (fx.stack === undefined || SoundFX.valid(fx.stack)) && optionalStrings(fx,['warp']) &&
           ['top','right','bottom','left','bend','skew','skewY','perspectiveX','perspectiveY'].every(key => fx[key] === undefined ||
             Number.isFinite(fx[key]) && Math.abs(fx[key]) <= 100), 'Некоректна маска або деформація.');
       }

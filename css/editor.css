@@ -88,7 +88,7 @@ body {
   text-align: center;
 }
 
-.editor-empty h2 { font-size: clamp(23px, 3vw, 36px); letter-spacing: -.055em; }
+.editor-empty h2 { font: var(--type-page); letter-spacing: var(--tracking-display); }
 .editor-empty p { max-width: 36ch; color: var(--muted); line-height: 1.55; }
 .editor-empty .editor-pick {
   margin-top: 10px;

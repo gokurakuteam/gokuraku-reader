@@ -27,7 +27,7 @@ export async function saveChapter(manga, chapter, format, signal, progress) {
         await navigator.serviceWorker.register('./sw.js');
         await navigator.serviceWorker.ready;
         const shell = await caches.match('./reader.html');
-        if (!shell) throw Error('Оновіть сайт і повторіть');
+        if (!shell) throw Error('Онови сайт і повтори');
     }
     if (!chapter.content && !chapter.pages?.length) throw Error('Немає сторінок');
     const urls = chapter.content ? [] : chapter.pages;

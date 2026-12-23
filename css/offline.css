@@ -38,8 +38,10 @@ button, .pill {
     border-radius: 42% 58% 40% 60% / 60% 42% 58% 40%;
 }
 .mark svg { width: 51%; height: 51%; transform: rotate(-8deg); }
-h1, h2 { margin: 0; line-height: 1.15; letter-spacing: -.045em; overflow-wrap: anywhere; }
-h1 { font-size: clamp(1.38rem, 5.6vw, 3.25rem); }
+h1, h2 { margin: 0; overflow-wrap: anywhere; }
+h1 { font: var(--type-page); letter-spacing: var(--tracking-display); }
+h2 { font: var(--type-section); letter-spacing: var(--tracking-section); }
+#empty p { font: var(--type-caption); }
 #count, p, .read, .row button { color: var(--secondary-text); }
 #count { margin-top: 6px; font-size: .94rem; }
 label { background: var(--card-background); border-radius: var(--radius-full); padding: 0 22px; margin-bottom: 24px; }
@@ -125,3 +127,18 @@ progress {
 progress::-webkit-progress-bar { background: var(--tone); }
 progress::-webkit-progress-value { background: var(--fill); border-radius: var(--radius-full); }
 progress::-moz-progress-bar { background: var(--fill); border-radius: var(--radius-full); }
+
+:root[data-motion="full"] progress::-webkit-progress-value { transition: width 240ms ease-out; }
+:root[data-motion="full"] progress::-moz-progress-bar { transition: width 240ms ease-out; }
+
+@media (max-width: 768px) {
+    dialog {
+        margin: auto auto 0;
+        width: min(100%, 420px);
+        max-width: 100%;
+        max-height: 92dvh;
+        overflow: auto;
+        padding: 20px 16px max(20px, env(safe-area-inset-bottom));
+        border-radius: 28px 28px 0 0;
+    }
+}

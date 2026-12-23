@@ -69,7 +69,7 @@ async function epubText(files) {
 }
 
 export async function importBook(file) {
-    if (!/\.(cbz|epub)$/i.test(file.name)) throw Error('Виберіть CBZ або EPUB');
+    if (!/\.(cbz|epub)$/i.test(file.name)) throw Error('Вибери CBZ або EPUB');
     if (file.size > 100 * MiB) throw Error('Файл більший за 100 МіБ');
     const comic = /\.cbz$/i.test(file.name);
     const files = await extract(file, comic);

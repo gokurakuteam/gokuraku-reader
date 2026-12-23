@@ -152,6 +152,20 @@ export function openDownloadModal(defaultBaseName, onConfirm) {
     updateModalPreview();
 
     modal.classList.add('modal-open');
+    if(desktopPointer.matches){
+        modal.returnFocus=document.activeElement;
+        modal.setAttribute('role','dialog');
+        modal.setAttribute('aria-modal','true');
+        modal.onkeydown=e=>{
+            if(e.key!=='Tab')return;
+            const controls=[...modal.querySelectorAll('input,button:enabled')].filter(el=>el.getClientRects().length);
+            if(e.target===(e.shiftKey?controls[0]:controls.at(-1))){
+                e.preventDefault();
+                (e.shiftKey?controls.at(-1):controls[0]).focus();
+            }
+        };
+        baseInput.focus();
+    }
     if (window.lucide) {
         lucide.createIcons({ root: modal });
     }
@@ -159,7 +173,11 @@ export function openDownloadModal(defaultBaseName, onConfirm) {
 
 export function closeDownloadModal() {
     const modal = document.getElementById('download-modal');
-    if (modal) modal.classList.remove('modal-open');
+    if (modal) {
+        modal.classList.remove('modal-open');
+        modal.returnFocus?.focus();
+        modal.returnFocus=null;
+    }
 }
 
 export function changeChapter(delta) {
@@ -271,3 +289,36 @@ document.addEventListener('DOMContentLoaded', () => {
 // Expose stepper helper to window for inline HTML onclick
 window.changeChapter = changeChapter;
 window.closeDownloadModal = closeDownloadModal;
+
+const desktopPointer = matchMedia('(min-width:769px) and (hover:hover) and (pointer:fine)');
+export function desktopFiles(zone, load) {
+    if (!desktopPointer.matches) return;
+    zone.tabIndex=0;
+    zone.setAttribute('role','button');
+    zone.title='Вибрати файли або вставити зображення (Ctrl + V)';
+    zone.onkeydown=e=>{
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();zone.click()}
+    };
+    document.addEventListener('paste',e=>{
+        if(!desktopPointer.matches||!zone.getClientRects().length||e.target.closest('input,textarea,[contenteditable]'))return;
+        const images=Array.from(e.clipboardData.files).filter(f=>f.type.startsWith('image/'));
+        if(images.length){e.preventDefault();load(images)}
+    });
+}
+
+export function reorderFile(el,file,files,render) {
+    if(!desktopPointer.matches)return;
+    const type='application/x-gokuraku-file-index';
+    el.draggable=true;
+    el.ondragstart=e=>e.dataTransfer.setData(type,String(files.indexOf(file)));
+    el.ondragover=e=>{if(e.dataTransfer.types.includes(type))e.preventDefault()};
+    el.ondrop=e=>{
+        if(!e.dataTransfer.types.includes(type))return;
+        e.preventDefault();
+        const from=Number(e.dataTransfer.getData(type)), to=files.indexOf(file);
+        if(Number.isInteger(from)&&from>=0&&from<files.length&&to>=0){
+            files.splice(to,0,files.splice(from,1)[0]);
+            render();
+        }
+    };
+}
